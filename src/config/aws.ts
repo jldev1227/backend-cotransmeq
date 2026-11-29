@@ -33,6 +33,20 @@ export async function getS3SignedUrl(key: string, expiresIn: number = 3600): Pro
   }
 }
 
+/** URL breve de descarga forzada para documentos privados HSEQ (sin vista previa). */
+export async function getS3DownloadUrl(key: string, filename: string, expiresIn = 300): Promise<string> {
+  const safeName = filename.replace(/[\r\n"\\]/g, '_').slice(0, 180) || 'archivo'
+  const disposition = `attachment; filename="${safeName.replace(/[^\x20-\x7E]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
+  const command = new GetObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: key,
+    ResponseContentType: 'application/octet-stream',
+    ResponseContentDisposition: disposition,
+    ResponseCacheControl: 'private, no-store',
+  })
+  return getSignedUrl(s3Client, command, { expiresIn })
+}
+
 /**
  * Verifica si una clave existe en S3 (intenta obtener su URL)
  * @param key - La clave del objeto en S3

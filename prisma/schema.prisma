@@ -6875,6 +6875,7 @@ model plan_trabajo_ocurrencia {
   asignaciones  plan_trabajo_asignacion[]
   participaciones plan_trabajo_participacion[]
   recordatorios plan_trabajo_recordatorio[]
+  evidencias_hseq hseq_evidencia[]
 
   @@unique([actividad_id, mes])
   @@index([estado, fecha_vencimiento])
@@ -7003,4 +7004,234 @@ model plan_trabajo_recordatorio {
 
   @@unique([ocurrencia_id, destinatario_tipo, destinatario_id, regla])
   @@index([enviado_at])
+}
+
+/// Perfil auditable de la empresa; la base de datos ya es independiente por empresa.
+model hseq_generalidades {
+  id           String   @id @default("empresa") @db.VarChar(30)
+  datos        Json     @default("{}") @db.JsonB
+  actualizado_por_id String? @db.Uuid
+  updated_at   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+/// Catálogo versionado de requisitos compartido por las dos instalaciones.
+model hseq_requisito {
+  id                    String   @id @default(uuid()) @db.Uuid
+  codigo                String   @unique @db.VarChar(100)
+  elemento              String?  @db.VarChar(100)
+  numeral               String?  @db.VarChar(120)
+  nombre                String
+  descripcion           String?
+  normas                Json     @default("{}") @db.JsonB
+  evidencias_esperadas  Json     @default("[]") @db.JsonB
+  tipo_evidencia        String?  @db.VarChar(100)
+  frecuencia            String?  @db.VarChar(100)
+  personalizado        Boolean  @default(false)
+  activo                Boolean  @default(true)
+  creado_por_id         String?  @db.Uuid
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @updatedAt @db.Timestamptz(6)
+
+  evidencias  hseq_evidencia_requisito[]
+  cronogramas hseq_cronograma[]
+
+  @@index([elemento, activo])
+  @@index([personalizado, activo])
+}
+
+/// Registro revisable de evidencia; sus archivos se almacenan como objetos privados en S3.
+model hseq_evidencia {
+  id                    String    @id @default(uuid()) @db.Uuid
+  vigencia              Int
+  actividad             String
+  fecha_ejecucion       DateTime? @db.Date
+  sede                  String?   @db.VarChar(120)
+  responsable           String?   @db.VarChar(255)
+  codigo_formato        String?   @db.VarChar(100)
+  descripcion           String?
+  ubicacion             String?
+  estado                String    @default("CARGADA") @db.VarChar(30)
+  observacion_revision  String?
+  revisado_por_id       String?   @db.Uuid
+  revisado_at           DateTime? @db.Timestamptz(6)
+  ocurrencia_id         String?   @db.Uuid
+  creado_por_id         String    @db.Uuid
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @updatedAt @db.Timestamptz(6)
+  deleted_at            DateTime? @db.Timestamptz(6)
+
+  requisitos        hseq_evidencia_requisito[]
+  ocurrencia        plan_trabajo_ocurrencia? @relation(fields: [ocurrencia_id], references: [id], onDelete: SetNull)
+  archivos          hseq_evidencia_archivo[]
+  indicador_valores hseq_indicador_valor_evidencia[]
+  cronogramas       hseq_cronograma_evidencia[]
+
+  @@index([vigencia, estado, created_at(sort: Desc)])
+  @@index([ocurrencia_id])
+  @@index([deleted_at])
+}
+
+model hseq_evidencia_requisito {
+  evidencia_id String   @db.Uuid
+  requisito_id String   @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  evidencia hseq_evidencia @relation(fields: [evidencia_id], references: [id], onDelete: Cascade)
+  requisito hseq_requisito @relation(fields: [requisito_id], references: [id], onDelete: Restrict)
+
+  @@id([evidencia_id, requisito_id])
+  @@index([requisito_id, evidencia_id])
+}
+
+/// Una fila por objeto, con confirmación de carga verificada por tamaño y checksum en S3.
+model hseq_evidencia_archivo {
+  id              String    @id @default(uuid()) @db.Uuid
+  evidencia_id    String    @db.Uuid
+  s3_key          String    @unique @db.VarChar(1024)
+  nombre_archivo  String    @db.VarChar(255)
+  mime_type       String    @db.VarChar(255)
+  tamano_bytes    Int
+  checksum_sha256 String    @db.VarChar(64)
+  estado          String    @default("PENDIENTE") @db.VarChar(20)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  verificado_at   DateTime? @db.Timestamptz(6)
+
+  evidencia hseq_evidencia @relation(fields: [evidencia_id], references: [id], onDelete: Cascade)
+
+  @@index([evidencia_id, estado])
+}
+
+model hseq_indicador {
+  codigo       String   @id @db.VarChar(100)
+  programa     String
+  nombre       String
+  frecuencia   String?  @db.VarChar(255)
+  periodicidad String?  @db.VarChar(255)
+  numerador    String?
+  denominador  String?
+  formula      String   @db.VarChar(40)
+  meta         Decimal? @db.Decimal(12, 4)
+  unidad       String?  @db.VarChar(80)
+  direccion    String   @default("up") @db.VarChar(10)
+  activo       Boolean  @default(true)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+
+  valores hseq_indicador_valor[]
+
+  @@index([programa, activo])
+}
+
+model hseq_indicador_valor {
+  id                 String   @id @default(uuid()) @db.Uuid
+  indicador_codigo   String   @db.VarChar(100)
+  vigencia           Int
+  mes                Int      @db.SmallInt
+  numerador          Decimal? @db.Decimal(18, 4)
+  denominador        Decimal? @db.Decimal(18, 4)
+  estado             String   @default("REGISTRADO") @db.VarChar(20)
+  observacion        String?
+  actualizado_por_id String?  @db.Uuid
+  updated_at         DateTime @updatedAt @db.Timestamptz(6)
+
+  indicador  hseq_indicador @relation(fields: [indicador_codigo], references: [codigo], onDelete: Restrict)
+  evidencias hseq_indicador_valor_evidencia[]
+
+  @@unique([indicador_codigo, vigencia, mes])
+  @@index([vigencia, mes])
+}
+
+model hseq_indicador_valor_evidencia {
+  valor_id     String   @db.Uuid
+  evidencia_id String   @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  valor     hseq_indicador_valor @relation(fields: [valor_id], references: [id], onDelete: Cascade)
+  evidencia hseq_evidencia      @relation(fields: [evidencia_id], references: [id], onDelete: Cascade)
+
+  @@id([valor_id, evidencia_id])
+  @@index([evidencia_id])
+}
+
+model hseq_cronograma {
+  id                     String    @id @default(uuid()) @db.Uuid
+  actividad              String
+  programa               String?   @db.VarChar(255)
+  requisito_id           String?   @db.Uuid
+  periodicidad           String    @default("UNICA") @db.VarChar(20)
+  fecha_programada       DateTime  @db.Date
+  repetir_hasta          DateTime? @db.Date
+  responsable_usuario_id String?   @db.Uuid
+  responsable            String?   @db.VarChar(255)
+  sede                   String?   @db.VarChar(120)
+  estado                 String    @default("PROGRAMADA") @db.VarChar(30)
+  fecha_ejecucion        DateTime? @db.Date
+  observacion            String?
+  creado_por_id          String    @db.Uuid
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime  @updatedAt @db.Timestamptz(6)
+  deleted_at             DateTime? @db.Timestamptz(6)
+
+  requisito    hseq_requisito? @relation(fields: [requisito_id], references: [id], onDelete: SetNull)
+  asignaciones hseq_cronograma_asignacion[]
+  evidencias   hseq_cronograma_evidencia[]
+  recordatorios hseq_cronograma_recordatorio[]
+
+  @@index([fecha_programada, estado])
+  @@index([responsable_usuario_id, fecha_programada])
+  @@index([deleted_at])
+}
+
+model hseq_cronograma_asignacion {
+  id                String   @id @default(uuid()) @db.Uuid
+  cronograma_id     String   @db.Uuid
+  destinatario_tipo String   @db.VarChar(15)
+  destinatario_id   String   @db.Uuid
+  rol               String   @default("RESPONSABLE") @db.VarChar(20)
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  cronograma hseq_cronograma @relation(fields: [cronograma_id], references: [id], onDelete: Cascade)
+
+  @@unique([cronograma_id, destinatario_tipo, destinatario_id, rol])
+  @@index([destinatario_tipo, destinatario_id])
+}
+
+model hseq_cronograma_evidencia {
+  cronograma_id String   @db.Uuid
+  evidencia_id  String   @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  cronograma hseq_cronograma @relation(fields: [cronograma_id], references: [id], onDelete: Cascade)
+  evidencia  hseq_evidencia  @relation(fields: [evidencia_id], references: [id], onDelete: Restrict)
+
+  @@id([cronograma_id, evidencia_id])
+  @@index([evidencia_id])
+}
+
+model hseq_cronograma_recordatorio {
+  id                String   @id @default(uuid()) @db.Uuid
+  cronograma_id     String   @db.Uuid
+  destinatario_tipo String   @db.VarChar(15)
+  destinatario_id   String   @db.Uuid
+  regla             String   @db.VarChar(30)
+  enviado_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  cronograma hseq_cronograma @relation(fields: [cronograma_id], references: [id], onDelete: Cascade)
+
+  @@unique([cronograma_id, destinatario_tipo, destinatario_id, regla])
+  @@index([enviado_at])
+}
+
+/// Historial de decisiones y cambios en evidencia, perfil y cronograma.
+model hseq_auditoria {
+  id         String   @id @default(uuid()) @db.Uuid
+  entidad    String   @db.VarChar(40)
+  entidad_id String   @db.VarChar(100)
+  accion     String   @db.VarChar(40)
+  actor_id   String?  @db.Uuid
+  antes      Json?    @db.JsonB
+  despues    Json?    @db.JsonB
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([entidad, entidad_id, created_at(sort: Desc)])
+  @@index([actor_id, created_at(sort: Desc)])
 }
