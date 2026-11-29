@@ -28,6 +28,7 @@ import { startNominaSnapshotJob } from './jobs/snapshot-nomina.job'
 import { startPurgarRastreoGpsCron } from './jobs/purgar-rastreo-gps.cron'
 import { startConsultarSimitCron } from './jobs/consultar-simit.cron'
 import { startPlanTrabajoRecordatoriosCron } from './jobs/plan-trabajo-recordatorios.cron'
+import { startHseqRecordatoriosCron } from './jobs/hseq-recordatorios.cron'
 
 async function start() {
   try {
@@ -66,6 +67,7 @@ async function start() {
     registrarCron('purgar-rastreo-gps', startPurgarRastreoGpsCron())
     registrarCron('consultar-simit', startConsultarSimitCron())
     registrarCron('plan-trabajo-recordatorios', startPlanTrabajoRecordatoriosCron())
+    registrarCron('hseq-recordatorios', startHseqRecordatoriosCron())
     logger.info({ crons: cronsRegistrados() }, '⏰ Crons registrados para el apagado ordenado')
 
     const address = await app.listen({ port: env.PORT, host: '0.0.0.0' })

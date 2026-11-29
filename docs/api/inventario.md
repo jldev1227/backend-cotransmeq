@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-901 rutas en 68 módulos, más `GET /` (salud) y las que
+920 rutas en 69 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -37,6 +37,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`facturacion-liquidaciones`](./facturacion-liquidaciones.md) | 12 |
 | [`formularios-dinamicos`](./formularios-dinamicos.md) | 73 |
 | [`formularios-sarlaft`](./formularios-sarlaft.md) | 13 |
+| [`hseq`](./hseq.md) | 19 |
 | [`incidentes`](./incidentes.md) | 17 |
 | [`inducciones`](./inducciones.md) | 8 |
 | [`invitaciones`](./invitaciones.md) | 5 |
@@ -633,6 +634,30 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | GET | `/api/public/formularios-sarlaft/:codigo/documentos` | `src/modules/formularios-sarlaft/formularios-sarlaft.routes.ts:96` |
 | GET | `/api/public/formularios-sarlaft/contacto` | `src/modules/formularios-sarlaft/formularios-sarlaft.routes.ts:120` |
 | GET | `/api/public/formularios-sarlaft/documentos/descargar` | `src/modules/formularios-sarlaft/formularios-sarlaft.routes.ts:150` |
+
+## hseq
+
+| Método | Ruta | Declarada en |
+|---|---|---|
+| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:204` |
+| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:228` |
+| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:291` |
+| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:281` |
+| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:304` |
+| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:355` |
+| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:120` |
+| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:156` |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:183` |
+| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:236` |
+| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:64` |
+| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:69` |
+| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:249` |
+| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:258` |
+| GET | `/api/hseq/plan-archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:150` |
+| GET | `/api/hseq/plan-ocurrencias` | `src/modules/hseq/hseq.routes.ts:132` |
+| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:83` |
+| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:100` |
+| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:92` |
 
 ## incidentes
 
