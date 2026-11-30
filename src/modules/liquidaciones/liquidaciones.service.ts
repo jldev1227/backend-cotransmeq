@@ -2441,9 +2441,6 @@ export const LiquidacionesService = {
     if (n(l.disponibilidad) > 0) {
       devengos.push({ concepto: "DISPONIBILIDAD MES", cantidad: null, valor: n(l.disponibilidad), grupo: "adicional" });
     }
-    if (n(l.valor_incapacidad) > 0) {
-      devengos.push({ concepto: "INCAPACIDAD", cantidad: null, valor: n(l.valor_incapacidad), grupo: "novedad" });
-    }
     if (n(l.total_licencia) > 0) {
       devengos.push({
         concepto: "LICENCIA DE MATERNIDAD O PATERNIDAD",
