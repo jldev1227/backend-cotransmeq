@@ -1049,8 +1049,8 @@ model liquidaciones {
   disponibilidad                                Decimal?                              @default(0) @db.Decimal(10, 2)
   disponibilidad_parex                          Decimal?                              @default(0) @db.Decimal(10, 2)
   disponibilidad_geopark                        Decimal?                              @default(0) @db.Decimal(10, 2)
-  /// Admite fracciones de día en el bono que cotiza, guardadas con una cifra decimal.
-  dias_ajuste_deducciones                       Decimal?                              @db.Decimal(12, 1)
+  /// Admite centésimas de día en la fracción de la nivelación que entra al IBC.
+  dias_ajuste_deducciones                       Decimal?                              @db.Decimal(12, 2)
   /// Interruptores del ajuste de recargos. Antes se deducían de que el
   /// importe fuera > 0, que era un círculo: el importe solo se escribe
   /// cuando el interruptor ya está puesto.

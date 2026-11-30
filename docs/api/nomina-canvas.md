@@ -166,6 +166,10 @@ regla actual del motor: diferencia positiva entre el salario básico y el salari
 devengado cuando hay fecha de inicio. Se guarda en `valor_incapacidad`; no se
 agrega una tabla ni columnas nuevas.
 
+`diasAjusteDeducciones` admite de 0 a 30 días con dos decimales. `null` conserva
+el significado «todos los días» y `0` significa que ningún día de la nivelación
+entra en la base prestacional.
+
 **Errores:** 400 (rango, año, mes o corte); 500 `{ "error": "No se pudo construir el periodo de nómina." }`.
 
 ### `GET /api/nomina/canvas/resumen`
