@@ -64,6 +64,7 @@ import {
   type TramoVigencia,
   type VacacionesHoja,
   type LicenciaHoja,
+  type IncapacidadHoja,
   type BaseSalarial,
 } from './nomina-canvas.types';
 import { claveMarcaDia, leerMarcasDias } from './marcas-dias';
@@ -1607,6 +1608,7 @@ export class NominaCanvasService {
       totales,
       vacaciones,
       licencia,
+      incapacidad,
       salarioBasicoDesprendible,
       salarioBasicoFijado,
     } = this.construirDesprendible({
@@ -1762,6 +1764,7 @@ export class NominaCanvasService {
       licencia,
       devengos,
       deducciones,
+      incapacidad,
       totales,
       clientes,
       sinFilasDeRecargos,
@@ -2073,6 +2076,7 @@ export class NominaCanvasService {
     licencia: LicenciaHoja;
     /// El básico con el que se liquidó, que es el de la liquidación si lo
     /// fijó y el del conductor si no. Sube porque la hoja lo enseña y lo
+    incapacidad: IncapacidadHoja;
     /// deja editar, y deducirlo fuera sería repetir aquí la misma regla.
     salarioBasicoDesprendible: number;
     salarioBasicoFijado: boolean;
@@ -2365,6 +2369,24 @@ export class NominaCanvasService {
     };
     const vacDesde = soloFecha(l?.periodo_start_vacaciones);
     const vacHasta = soloFecha(l?.periodo_end_vacaciones);
+    const incapacidadDesde = soloFecha(l?.periodo_start_incapacidad);
+    const incapacidadHasta = soloFecha(l?.periodo_end_incapacidad);
+    const incapacidad: IncapacidadHoja = {
+      desde: incapacidadDesde,
+      hasta: incapacidadHasta,
+      dias:
+        incapacidadDesde && incapacidadHasta
+          ? Math.max(
+              0,
+              Math.round(
+                (Date.parse(`${incapacidadHasta}T00:00:00Z`) -
+                  Date.parse(`${incapacidadDesde}T00:00:00Z`)) /
+                  86400000,
+              ) + 1,
+            )
+          : 0,
+      valor: totales.valorIncapacidad,
+    };
     const salarioVacacionesFijado = l?.salario_vacaciones != null ? dec(l.salario_vacaciones) : 0;
     const vacaciones: VacacionesHoja = {
       desde: vacDesde,
@@ -2429,6 +2451,17 @@ export class NominaCanvasService {
       },
       { clave: 'vacaciones', nombre: 'VACACIONES', cantidad: vacaciones.dias || null, valor: totales.totalVacaciones, editable: true },
       /**
+      ...(incapacidad.desde || incapacidad.hasta || totales.valorIncapacidad > 0
+        ? [
+            {
+              clave: 'incapacidad',
+              nombre: 'REMUNERACIÓN POR INCAPACIDAD',
+              cantidad: incapacidad.dias || null,
+              valor: totales.valorIncapacidad,
+              editable: false,
+            },
+          ]
+        : []),
        * LICENCIA, justo debajo de las vacaciones y SOLO SI ESTÁ MARCADA.
        *
        * Es la prestación de maternidad o paternidad: se paga y cotiza. A
@@ -2773,6 +2806,7 @@ export class NominaCanvasService {
       licencia,
       salarioBasicoDesprendible: salarioBase,
       salarioBasicoFijado: l?.salario_basico != null,
+      incapacidad,
     };
   }
 }

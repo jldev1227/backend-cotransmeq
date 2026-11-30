@@ -425,6 +425,19 @@ export interface LicenciaHoja {
   salarioHeredado: boolean;
 }
 
+/**
+ * Periodo de incapacidad que se registra en la liquidación.
+ *
+ * Los días se derivan de las fechas, incluyendo el día de inicio. El valor
+ * viene del motor de nómina con la regla vigente de incapacidad.
+ */
+export interface IncapacidadHoja {
+  desde: string | null;
+  hasta: string | null;
+  dias: number;
+  valor: number;
+}
+
 export interface VacacionesHoja {
   /** `YYYY-MM-DD`, o `null` si no hay vacaciones en el periodo. */
   desde: string | null;
@@ -596,6 +609,8 @@ export interface HojaNomina {
   licencia?: LicenciaHoja;
 
   devengos: ConceptoDesprendible[];
+  /// Las fechas existen desde antes del bloque; la hoja las expone para edición.
+  incapacidad?: IncapacidadHoja;
   deducciones: ConceptoDesprendible[];
   totales: ResultadoLiquidacion;
 

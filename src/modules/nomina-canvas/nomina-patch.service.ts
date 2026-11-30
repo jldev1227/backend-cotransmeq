@@ -37,6 +37,9 @@ const CAMPOS_EDITABLES: Record<
   /// permitiría dejar un número que contradiga a sus propias fechas.
   periodo_start_vacaciones: 'fecha',
   periodo_end_vacaciones: 'fecha',
+  /// Las fechas de incapacidad habilitan el concepto derivado en el desprendible.
+  periodo_start_incapacidad: 'fecha',
+  periodo_end_incapacidad: 'fecha',
   salario_vacaciones: 'moneda',
   /// Licencia de maternidad o paternidad: mismo trato que las vacaciones.
   /// El importe NO se teclea, sale de las dos fechas y de su salario (el
@@ -1191,6 +1194,8 @@ export const NominaPatchService = {
         /// apagaba, así que la columna decía una cosa y el IBC otra.
         /// Derivado de las dos fechas y del básico, igual que el bono.
         total_licencia: t.totalLicencia,
+        /// Mantiene el desprendible y el canvas sincronizados al cambiar las fechas o días laborados.
+        valor_incapacidad: t.valorIncapacidad,
         ajuste_parex: t.ajusteParex,
         ajuste_geopark: t.ajusteGeopark,
         salud: t.salud,
