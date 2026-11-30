@@ -388,21 +388,31 @@ describe('guardas en los módulos reales', () => {
     }
   })
 
-  it('conductores: el PUT no escribe contraseña, permisos ni `oculto`', async () => {
+  it('conductores: el PUT no escribe contraseña ni permisos', async () => {
     const id = await crearConductor()
     const token = await tokenConSesion((await crearUsuario(['mantenimiento'])).id)
     const r = await pedir('PUT', `/api/conductores/${id}`, token, {
       nombre: 'Cambiado',
       password: '$argon2id$v=19$m=65536,t=3,p=4$falso',
-      permisos: { permiso_extra: true },
-      oculto: true
+      permisos: { permiso_extra: true }
     })
     expect(r.statusCode).toBe(200)
-    const fila = await prisma.conductores.findUnique({ where: { id }, select: { nombre: true, password: true, permisos: true, oculto: true } })
+    const fila = await prisma.conductores.findUnique({ where: { id }, select: { nombre: true, password: true, permisos: true, mostrar_auditoria: true } })
     expect(fila?.nombre).toBe('CAMBIADO')
     expect(fila?.password).toBeNull()
     expect(fila?.permisos).not.toEqual({ permiso_extra: true })
-    expect(fila?.oculto).toBe(false)
+    expect(fila?.mostrar_auditoria).toBe(false)
+  })
+
+  it('conductores: solo administración y operaciones pueden cambiar la clasificación PESV', async () => {
+    const id = await crearConductor()
+    const usuario = await crearUsuario(['mantenimiento'], undefined, { role: 'usuario', permisos_rutas: { conductores: 'full' } })
+    const token = await tokenConSesion(usuario.id)
+    const r = await pedir('PUT', `/api/conductores/${id}`, token, { mostrar_auditoria: true })
+
+    expect(r.statusCode).toBe(403)
+    const fila = await prisma.conductores.findUnique({ where: { id }, select: { mostrar_auditoria: true } })
+    expect(fila?.mostrar_auditoria).toBe(false)
   })
 
   it('portal: un token revocado deja de abrir el portal', async () => {
