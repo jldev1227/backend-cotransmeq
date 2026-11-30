@@ -159,63 +159,10 @@ export const UsuariosService = {
     }
 
     const ahora = new Date();
-    await prisma.$transaction(async (tx) => {
-      await tx.usuario_area_responsable.upsert({
-        where: { area },
-        update: { usuario_id: usuario.id, updated_at: ahora },
-        create: { area, usuario_id: usuario.id, updated_at: ahora },
-      });
-
-      const cargos = await tx.plan_trabajo_cargo_area.findMany({
-        where: { area },
-        select: { cargo: true, plan_id: true },
-      });
-      for (const vinculacion of cargos) {
-        const actividades = await tx.plan_trabajo_actividad.findMany({
-          where: {
-            plan_id: vinculacion.plan_id,
-            responsable_cargos: vinculacion.cargo,
-          },
-          select: {
-            ocurrencias: {
-              where: { estado: "PENDIENTE" },
-              select: { id: true },
-            },
-          },
-        });
-        const ocurrenciaIds = actividades.flatMap((actividad) =>
-          actividad.ocurrencias.map((ocurrencia) => ocurrencia.id),
-        );
-        if (!ocurrenciaIds.length) continue;
-
-        await tx.plan_trabajo_asignacion.deleteMany({
-          where: {
-            ocurrencia_id: { in: ocurrenciaIds },
-            destinatario_tipo: "ADMIN",
-            rol: "RESPONSABLE",
-            origen_cargo: vinculacion.cargo,
-          },
-        });
-        await tx.plan_trabajo_asignacion.createMany({
-          data: ocurrenciaIds.map((ocurrencia_id) => ({
-            ocurrencia_id,
-            destinatario_tipo: "ADMIN",
-            destinatario_id: usuario.id,
-            rol: "RESPONSABLE",
-            origen_cargo: vinculacion.cargo,
-          })),
-          skipDuplicates: true,
-        });
-        await tx.plan_trabajo_ocurrencia.updateMany({
-          where: {
-            id: { in: ocurrenciaIds },
-            fecha_vencimiento: {
-              lt: new Date(ahora.toISOString().slice(0, 10)),
-            },
-          },
-          data: { recordatorios_desde: ahora },
-        });
-      }
+    await prisma.usuario_area_responsable.upsert({
+      where: { area },
+      update: { usuario_id: usuario.id, updated_at: ahora },
+      create: { area, usuario_id: usuario.id, updated_at: ahora },
     });
     return {
       area: area as Area,

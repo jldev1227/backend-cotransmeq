@@ -291,6 +291,8 @@ min). `Content-Type: application/pdf`,
 `Content-Disposition: attachment; filename="Desprendible_<NOMBRE>_<PERIODO>.pdf"`.
 Razón social y NIT salen de `liquidaciones.es_cotransmeq` (ver Observaciones).
 **Errores:** 500 ante cualquier fallo, también si la liquidación no existe.
+Si la liquidación tiene incapacidad, incluye su remuneración, el rango de fechas
+y los días derivados del periodo.
 
 ### `POST /api/liquidaciones/generate-payslips-zip`
 

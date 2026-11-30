@@ -2341,6 +2341,24 @@ export const LiquidacionesService = {
       const x = Number(v);
       return Number.isFinite(x) ? x : 0;
     };
+    const fechaISO = (v: unknown): string => {
+      const fecha = String(v ?? '').slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : '';
+    };
+    const fechaEtiqueta = (fecha: string): string => {
+      const partes = fecha.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : '';
+    };
+    const incapacidadDesde = fechaISO(l.periodo_start_incapacidad);
+    const incapacidadHasta = fechaISO(l.periodo_end_incapacidad);
+    const diferenciaIncapacidad =
+      incapacidadDesde && incapacidadHasta
+        ? (Date.parse(`${incapacidadHasta}T00:00:00Z`) - Date.parse(`${incapacidadDesde}T00:00:00Z`)) /
+          86400000
+        : NaN;
+    const diasIncapacidad = Number.isFinite(diferenciaIncapacidad)
+      ? Math.max(0, Math.round(diferenciaIncapacidad) + 1)
+      : 0;
 
     const devengos: LineaDesprendible[] = [
       {
@@ -2352,6 +2370,17 @@ export const LiquidacionesService = {
       },
       { concepto: "AUXILIO DE TRANSPORTE", cantidad: l.dias_laborados, valor: n(l.auxilio_transporte), grupo: "basico" },
     ];
+    if (n(l.valor_incapacidad) > 0 || (incapacidadDesde && incapacidadHasta)) {
+      const desde = fechaEtiqueta(incapacidadDesde);
+      const hasta = fechaEtiqueta(incapacidadHasta);
+      devengos.push({
+        concepto: "REMUNERACIÓN POR INCAPACIDAD",
+        cantidad: diasIncapacidad > 0 ? `${diasIncapacidad} días` : null,
+        detalle: desde && hasta ? `Período: ${desde} al ${hasta}` : undefined,
+        valor: n(l.valor_incapacidad),
+        grupo: "basico",
+      });
+    }
     if (n(l.total_vacaciones) > 0) {
       devengos.push({ concepto: "VACACIONES", cantidad: null, valor: n(l.total_vacaciones), grupo: "novedad" });
     }

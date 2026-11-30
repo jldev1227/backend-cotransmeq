@@ -69,7 +69,7 @@ function filas(lineas: LineaDesprendible[], claseValor = ''): string {
   return lineas
     .map(
       (l) => `<tr>
-        <td>${esc(l.concepto)}</td>
+        <td>${esc(l.concepto)}${l.detalle ? `<small style="display:block;color:#66756f;font-size:6pt;margin-top:1pt">${esc(l.detalle)}</small>` : ''}</td>
         <td class="c">${esc(num(l.cantidad))}</td>
         <td class="d ${claseValor}">${COP(l.valor)}</td>
       </tr>`,

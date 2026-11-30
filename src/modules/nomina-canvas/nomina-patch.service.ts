@@ -30,13 +30,16 @@ import { ESTADOS_BLOQUEADOS } from './nomina-estado.service';
  */
 const CAMPOS_EDITABLES: Record<
   string,
-  'dias' | 'dias2' | 'moneda' | 'flag' | 'entero' | 'decimal1' | 'fecha'
+  'dias' | 'dias2' | 'moneda' | 'flag' | 'entero' | 'decimal2' | 'fecha'
 > = {
   /// Las dos fechas de vacaciones y el salario con el que se liquidan. Los
   /// DÍAS no están aquí a propósito: salen de restar las fechas y guardarlos
   /// permitiría dejar un número que contradiga a sus propias fechas.
   periodo_start_vacaciones: 'fecha',
   periodo_end_vacaciones: 'fecha',
+  /// Las fechas de incapacidad habilitan el concepto derivado en el desprendible.
+  periodo_start_incapacidad: 'fecha',
+  periodo_end_incapacidad: 'fecha',
   salario_vacaciones: 'moneda',
   /// Licencia de maternidad o paternidad: mismo trato que las vacaciones.
   /// El importe NO se teclea, sale de las dos fechas y de su salario (el
@@ -48,7 +51,7 @@ const CAMPOS_EDITABLES: Record<
   dias_laborados: 'dias',
   dias_laborados_villanueva: 'dias2',
   dias_laborados_anual: 'entero',
-  dias_ajuste_deducciones: 'decimal1',
+  dias_ajuste_deducciones: 'decimal2',
   total_vacaciones: 'moneda',
   interes_cesantias: 'moneda',
   /// Lo que se imputa a disponibilidad. NO es dinero nuevo: se descuenta de la
@@ -279,13 +282,13 @@ function normalizar(campo: string, valor: unknown): number | boolean | string | 
     if (n < 0 || n > 31) throw new PatchNominaError('Los días van de 0 a 31.', 'VALOR_INVALIDO');
     return Number(n.toFixed(2));
   }
-  if (tipo === 'decimal1') {
+  if (tipo === 'decimal2') {
     if (n < 0 || n > 30) {
       throw new PatchNominaError('Los días a la base van de 0 a 30.', 'VALOR_INVALIDO');
     }
-    /// PostgreSQL también fija escala 1; normalizar antes evita que la celda
-    /// se guarde como 13.5 y vuelva como 14 por el antiguo tipo entero.
-    return Number(n.toFixed(1));
+    /// La celda y PostgreSQL conservan dos decimales para que
+    /// 13.25 no vuelva del servidor como 13.3.
+    return Number(n.toFixed(2));
   }
   if (tipo === 'entero') {
     if (n < 0) throw new PatchNominaError('No puede ser negativo.', 'VALOR_INVALIDO');
@@ -1191,6 +1194,8 @@ export const NominaPatchService = {
         /// apagaba, así que la columna decía una cosa y el IBC otra.
         /// Derivado de las dos fechas y del básico, igual que el bono.
         total_licencia: t.totalLicencia,
+        /// Mantiene el desprendible y el canvas sincronizados al cambiar las fechas o días laborados.
+        valor_incapacidad: t.valorIncapacidad,
         ajuste_parex: t.ajusteParex,
         ajuste_geopark: t.ajusteGeopark,
         salud: t.salud,

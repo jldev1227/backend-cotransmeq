@@ -1,47 +1,59 @@
-# Centro HSEQ / PESV
+# Centro de evidencias HSEQ / PESV
 
 `/api/hseq` · código en [`src/modules/hseq/`](../../src/modules/hseq/)
 
-El módulo comparte permiso con el plan anual: lecturas con `acciones-correctivas:read` y escrituras con `acciones-correctivas:full`. Cada empresa guarda su perfil, registros y objetos en su propia base y bucket. Los 137 requisitos y 205 fichas de indicadores son definiciones estáticas derivadas del HTML de referencia; no se importan valores, observaciones, archivos ni historial de sus empresas.
+La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. Las lecturas requieren `acciones-correctivas:read` y las escrituras `acciones-correctivas:full`. Perfil, requisitos locales, evidencias y archivos pertenecen a la base/bucket independiente de cada empresa. El seed carga definiciones estáticas del HTML de referencia; no importa nombres, valores, adjuntos ni historiales operativos de ese archivo.
+
+## Relaciones de datos
+
+- Cada requisito tiene ítems de evidencia esperada normalizados y relaciones explícitas con normas y sus referencias. Un registro de evidencia se puede asociar a varios requisitos e ítems; cada vínculo conserva su veredicto, nota y revisor.
+- Las sedes se relacionan muchos-a-muchos con evidencias y actividades. Los archivos conservan nombre, ubicación alternativa, tamaño y SHA-256 verificado; el contenido queda en S3 privado.
+- Los indicadores tienen valores por vigencia y mes, con meta aplicada y relaciones a evidencias.
+- El cronograma conserva recurrencia, sedes, asignaciones e historial de gestión. Las solicitudes de evidencia se asignan por persona, sede y meses, y mantienen el estado mensual de seguimiento.
+- El análisis normativo enlaza requisitos y normas del catálogo, con aplicabilidad y justificación por vigencia.
 
 ## Rutas
 
 | Método | Ruta | Acceso | Uso |
 | --- | --- | --- | --- |
-| GET | `/api/hseq/generalidades` | `acciones-correctivas:read` | Lee el perfil de la empresa |
-| PUT | `/api/hseq/generalidades` | `acciones-correctivas:full` | Guarda `{ datos: { ... } }` y audita el cambio |
-| GET | `/api/hseq/requisitos` | `acciones-correctivas:read` | Lista el catálogo activo; `?incluirInactivos=true` incluye inactivos |
-| POST | `/api/hseq/requisitos` | `acciones-correctivas:full` | Añade un requisito propio de la empresa |
-| GET | `/api/hseq/responsables` | `acciones-correctivas:read` | Lista usuarios administrativos y conductores activos (solo campos de selección) |
-| GET | `/api/hseq/evidencias` | `acciones-correctivas:read` | Lista evidencias no eliminadas para `?vigencia=YYYY` |
-| GET | `/api/hseq/plan-ocurrencias` | `acciones-correctivas:read` | Lista ocurrencias del plan y los soportes anteriores sin copiarlos |
-| GET | `/api/hseq/plan-archivos/:id/descargar` | `acciones-correctivas:read` | Firma descarga forzada para un soporte histórico del plan |
-| POST | `/api/hseq/evidencias` | `acciones-correctivas:full` | Crea la ficha y sus relaciones `{ vigencia, actividad, requisito_ids, ocurrencia_id?, ... }` |
-| POST | `/api/hseq/evidencias/:id/archivos/presign` | `acciones-correctivas:full` | Firma una carga PUT para un archivo de hasta 50 MiB |
-| POST | `/api/hseq/archivos/:id/confirmar` | `acciones-correctivas:full` | Confirma en S3 tamaño, tipo y SHA-256 antes de aceptar el archivo |
-| GET | `/api/hseq/archivos/:id/descargar` | `acciones-correctivas:read` | Firma descarga temporal con `application/octet-stream` y `attachment` |
-| PATCH | `/api/hseq/evidencias/:id/revision` | `acciones-correctivas:full` | Guarda `APROBADA` o `REQUIERE_AJUSTE` y una observación |
-| GET | `/api/hseq/indicadores` | `acciones-correctivas:read` | Lista fichas y valores mensuales para `?vigencia=YYYY` |
-| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `acciones-correctivas:full` | Guarda numerador, denominador, estado, observación y `evidencia_ids` |
-| GET | `/api/hseq/cronograma` | `acciones-correctivas:read` | Lista las tareas del año solicitado |
-| GET | `/api/hseq/auditoria` | `acciones-correctivas:read` | Lista cambios y revisiones del año con nombre del actor |
-| POST | `/api/hseq/cronograma` | `acciones-correctivas:full` | Crea tarea puntual o serie periódica, asigna usuarios y notifica en la app |
-| PATCH | `/api/hseq/cronograma/:id` | `acciones-correctivas:full` | Cambia estado de una tarea y fecha de ejecución |
+| GET | `/api/hseq/generalidades` | lectura | Lee la ficha de la empresa en `{ datos: {...} }` |
+| PUT | `/api/hseq/generalidades` | escritura | Guarda la ficha de la empresa en `{ datos: {...} }` |
+| GET | `/api/hseq/sedes` | lectura | Lista sedes |
+| POST | `/api/hseq/sedes` | escritura | Crea una sede |
+| GET | `/api/hseq/responsables` | lectura | Usuarios administrativos y conductores activos para los selectores |
+| GET | `/api/hseq/requisitos` | lectura | Consulta catálogo y filtros de requisitos |
+| POST | `/api/hseq/requisitos` | escritura | Crea requisitos propios con sus ítems esperados |
+| GET | `/api/hseq/evidencias` | lectura | Consulta por vigencia/estado/búsqueda |
+| POST | `/api/hseq/evidencias` | escritura | Crea evidencia con vínculos e ítems seleccionados |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | escritura | Firma PUT de archivo privado, hasta 50 MiB |
+| POST | `/api/hseq/archivos/:id/confirmar` | escritura | Comprueba tipo, tamaño y SHA-256 antes de aceptar el archivo |
+| GET | `/api/hseq/archivos/:id/descargar` | lectura | Firma descarga temporal como adjunto |
+| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | escritura | Actualiza el veredicto por requisito/ítem |
+| PATCH | `/api/hseq/evidencias/:id/revision` | escritura | Actualiza estado general de la evidencia |
+| GET | `/api/hseq/indicadores` | lectura | Catálogo y serie mensual para una vigencia |
+| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | escritura | Guarda numerador, denominador, estado y evidencias relacionadas |
+| GET | `/api/hseq/cronograma` | lectura | Lista actividades del cronograma |
+| POST | `/api/hseq/cronograma` | escritura | Programa actividades únicas o recurrentes |
+| PATCH | `/api/hseq/cronograma/:id` | escritura | Registra estado, ejecución, reprogramación y observaciones |
+| GET | `/api/hseq/asignaciones` | lectura | Lista solicitudes de documentos |
+| POST | `/api/hseq/asignaciones` | escritura | Crea solicitudes con destinatarios, sedes y meses |
+| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | escritura | Actualiza el estado de entrega de un responsable y mes |
+| GET | `/api/hseq/normas` | lectura | Consulta el catálogo de normas |
+| POST | `/api/hseq/normas` | escritura | Agrega una norma nueva |
+| GET | `/api/hseq/analisis-normativo` | lectura | Análisis y requisitos sin analizar para una vigencia |
+| PUT | `/api/hseq/analisis-normativo/:requisitoId` | escritura | Guarda aplicabilidad, normas y justificación |
+| GET | `/api/hseq/auditoria` | lectura | Historial de cambios del centro para la vigencia |
 
-La API devuelve `{ success: true, data }`. Los errores de dominio incluyen `code` estable (`HSEQ_DATOS_INVALIDOS`, `HSEQ_NO_ENCONTRADO`, `HSEQ_INTEGRIDAD_ARCHIVO`); los fallos internos no exponen mensajes de infraestructura.
+## Almacenamiento y avisos
 
-## Archivos privados
+La carga de archivos se hace directamente al bucket privado con URL prefirmada, tope de 50 MiB, verificación de tamaño/tipo y SHA-256. Correo y WhatsApp se ofrecen como enlaces manuales; el cron del backend envía notificaciones solo dentro de la app y deduplica cada aviso.
 
-El navegador calcula SHA-256 y sube directamente a S3 con una URL de vida corta. El backend firma tipo, longitud y checksum, luego confirma los metadatos del objeto; si el proveedor no ofrece el checksum nativo, lo verifica leyendo el objeto en streaming. Nunca se sirve vista previa: la descarga firmada fuerza `Content-Disposition: attachment` y `application/octet-stream`.
+CORS se configura por separado en cada bucket para el origen real de su frontend: método `PUT` y cabeceras `Content-Type` y `x-amz-checksum-sha256`. No se hizo ningún cambio remoto de AWS.
 
-La ruta del plan anual conserva los soportes históricos en su tabla y objetos S3 originales. El centro HSEQ los muestra como históricos y permite descargarlos por la ruta existente; al crear nuevas evidencias se puede asociar una ocurrencia del plan. La migración agrega una relación nullable, sin copiar ni borrar archivos históricos.
+## Migración y catálogo
 
-Las actividades asignadas generan notificaciones dentro de la app al crearse y recordatorios diarios a las 8:00 a. m. (hora de Bogotá) hasta su fecha: una alerta de próxima actividad dentro de 7 días, una alerta el día anterior y una el día programado. La clave de deduplicación por actividad, persona y ventana evita duplicados entre instancias. No se envían correos ni WhatsApp automáticamente.
+La migración `20261129180000_centro_evidencias_normalizado` normaliza los ítems y las relaciones requisito-norma y crea las demás relaciones del centro. También **elimina las tablas y los registros del plan anual anterior**, como solicitó el usuario. No se aplicó a ninguna base. La migración previa `20261128170000_hseq_workspace` debe estar registrada antes de esta si la base aún no tiene el esquema inicial HSEQ.
 
-Configura CORS por separado en cada bucket y permite únicamente el origen real de su frontend. Para el `PUT` directo permite el método `PUT` y las cabeceras `Content-Type` y `x-amz-checksum-sha256`; no compartas una URL comodín ni hagas público el bucket. El bucket debe seguir siendo privado y con versionado/cifrado según la configuración vigente de la empresa.
+La baja de tablas elimina también el inventario de adjuntos legacy en la base, pero no borra objetos del bucket S3. Si se requiere retirar esos archivos físicos, identifica y depura su prefijo por separado después de validar el destino y el respaldo.
 
-## Despliegue de base y catálogo
-
-`prisma/migrations/20261128170000_hseq_workspace/migration.sql` es aditiva. No uses `prisma migrate deploy`: el historial de migraciones diverge de las bases. En cada empresa por separado, confirma el destino, toma respaldo y aplica la SQL en transacción siguiendo el procedimiento de [AGENTS.md](../../AGENTS.md). Verifica que no cambien conteos de tablas existentes. Después de aplicar el DDL y registrar la migración en `_prisma_migrations`, ejecuta `npm run hseq:catalogo` únicamente contra esa base, y valida 137 filas de catálogo de requisitos y 205 indicadores. El seed es idempotente y no crea datos operativos.
-
-La migración y el seed no se ejecutan al iniciar la aplicación ni forman parte de este cambio local.
+En cada base por separado, confirma el destino, toma el respaldo requerido y aplica manualmente la SQL en transacción de acuerdo con [AGENTS.md](../../AGENTS.md); no uses `prisma migrate deploy`. Después registra la migración y ejecuta `npm run hseq:catalogo` contra esa base. El seed es idempotente: define el catálogo base y no crea valores operativos.

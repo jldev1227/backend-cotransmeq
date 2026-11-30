@@ -147,7 +147,8 @@ es cosa de «Generar borradores». Tope de 120 hojas; si hay más, se sirven las
   "topes": { "horasSemanales": 42, "horasMensuales": 210, "horasExtrasMes": 44 },
   "hojas": [ { "conductorId": "…", "liquidacionId": "…", "version": 3, "estado": "BORRADOR", "nombre": "…", "cedula": "…",
                "correo": "…", "tipoNomina": "PAREX", "dias": [], "tarifas": [], "tramos": [], "bloquesEmpresa": [],
-               "matrizBonos": {}, "devengos": [], "deducciones": [], "totales": {}, "periodoLiquidacion": { "desde": "…", "hasta": "…" },
+               "matrizBonos": {}, "incapacidad": { "desde": null, "hasta": null, "dias": 0, "valor": 0 },
+               "devengos": [], "deducciones": [], "totales": {}, "periodoLiquidacion": { "desde": "…", "hasta": "…" },
                "sinFilasDeRecargos": false, "avisos": [] } ],
   "clientes": [ { "id": "…", "nombre": "…", "color": "#…" } ],
   "avisos": [] }
@@ -156,6 +157,18 @@ es cosa de «Generar borradores». Tope de 120 hojas; si hay más, se sirven las
 Un mismo día con dos servicios abre dos columnas (`ocurrencia`). `tarifas` trae
 una fila por código de recargo y tramo de vigencia, para cortes que cruzan un
 cambio de tarifa.
+
+El canvas incluye `incapacidad.desde`, `hasta`, `dias` y `valor`. Las fechas se
+editan en la hoja con `periodo_start_incapacidad` y `periodo_end_incapacidad`;
+los días se derivan del rango contando el día inicial. El concepto aparece en
+los devengos y en los desprendibles con el periodo y sus días. El valor sigue la
+regla actual del motor: diferencia positiva entre el salario básico y el salario
+devengado cuando hay fecha de inicio. Se guarda en `valor_incapacidad`; no se
+agrega una tabla ni columnas nuevas.
+
+`diasAjusteDeducciones` admite de 0 a 30 días con dos decimales. `null` conserva
+el significado «todos los días» y `0` significa que ningún día de la nivelación
+entra en la base prestacional.
 
 **Errores:** 400 (rango, año, mes o corte); 500 `{ "error": "No se pudo construir el periodo de nómina." }`.
 
