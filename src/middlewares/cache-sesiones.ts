@@ -20,6 +20,7 @@ export interface UsuarioDeSesion {
   permisos_rutas: Record<string, unknown> | null
   nombre: string | null
   correo: string | null
+  modo_auditoria_pesv: boolean
 }
 
 export const CACHE_SESION_MS = 30_000

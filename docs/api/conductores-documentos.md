@@ -195,9 +195,9 @@ soporte.
   umbrales de 30, 15, 7 y 0 días que caben en el `diasAviso` de cada categoría, y
   hasta 3 días después de vencido; uno por umbral (huella
   `doccond:<CATEGORIA>:<vence>:<umbral>`). La licencia se toma de
-  `conductores.vencimiento_licencia` aunque no haya archivo. Solo conductores no
-  ocultos, fuera de la papelera y que no estén `inactivo`, `retirado` ni
-  `desvinculado`. Las notificaciones salen también por socket (ver
+  `conductores.vencimiento_licencia` aunque no haya archivo. Solo conductores
+  fuera de la papelera y que no estén `inactivo`, `retirado` ni `desvinculado`.
+  Las notificaciones salen también por socket (ver
   [tareas programadas](../tareas-programadas.md)).
 - **Registro de actividad**: hook global de [actividad](./actividad.md).
 

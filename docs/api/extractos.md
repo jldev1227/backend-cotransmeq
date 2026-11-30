@@ -133,8 +133,9 @@ estado; `por_vencer` es un subconjunto de `vigentes`.
 `fuec.config.ts`, sin la lista de afiliación propia), `hoy`, `siguiente_consecutivo`, `anio`,
 `vigencia_defecto` (`{ desde: hoy, hasta: hoy + 30 días }`), `contratantes`,
 `catalogos` (`{ OBJETO, CONVENIO, ORIGEN_DESTINO }`), `vehiculos` y
-`conductores` no eliminados ni ocultos (los conductores con cédula y vigencia
-de licencia).
+`conductores` no eliminados (los conductores con cédula y vigencia de licencia).
+Si la sesión tiene modo auditoría PESV activo, solo aparecen opciones relacionadas
+con conductores o vehículos clasificados.
 
 ### `GET /api/extractos/contratantes` · `POST` · `PUT /:id` · `DELETE /:id`
 

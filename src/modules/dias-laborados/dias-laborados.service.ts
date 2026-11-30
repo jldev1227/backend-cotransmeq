@@ -154,7 +154,7 @@ export const DiasLaboradosService = {
 
     if (vehiculoId) {
       const vehiculo = await prisma.vehiculos.findFirst({
-        where: { id: vehiculoId, deleted_at: null, oculto: false },
+        where: { id: vehiculoId, deleted_at: null },
         select: { id: true, placa: true }
       })
       if (!vehiculo) {
@@ -172,11 +172,8 @@ export const DiasLaboradosService = {
 
     const porPlaca = await prisma.vehiculos.findFirst({
       where: { placa: { equals: placaNormalizada, mode: 'insensitive' }, deleted_at: null },
-      select: { id: true, placa: true, oculto: true }
+      select: { id: true, placa: true }
     })
-    if (porPlaca?.oculto) {
-      throw { statusCode: 400, message: 'El vehículo indicado está oculto y no se puede seleccionar' }
-    }
 
     return {
       id: porPlaca?.id ?? null,
@@ -380,7 +377,6 @@ export const DiasLaboradosService = {
     const where: any = {
       fecha: { gte: start, lte: end },
       deleted_at: null,
-      conductor: { oculto: false },
       ...(diasOcultos.length ? { id: { notIn: diasOcultos } } : {}),
     }
     if (conductor_id) where.conductor_id = conductor_id
@@ -482,8 +478,7 @@ export const DiasLaboradosService = {
         nombre: true,
         nit: true,
         tipo: true,
-        oculto: true
-      },
+        },
       orderBy: { nombre: 'asc' }
     })
   },
@@ -493,7 +488,7 @@ export const DiasLaboradosService = {
   // ─────────────────────────────────────────────
   async listarVehiculos() {
     return prisma.vehiculos.findMany({
-      where: { deleted_at: null, oculto: false },
+      where: { deleted_at: null },
       select: {
         id: true,
         placa: true,
@@ -502,8 +497,7 @@ export const DiasLaboradosService = {
         modelo: true,
         estado: true,
         conductor_id: true,
-        oculto: true
-      },
+        },
       orderBy: { placa: 'asc' }
     })
   },

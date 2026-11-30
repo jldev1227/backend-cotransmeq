@@ -27,12 +27,10 @@ export const VehiculosService = {
     });
   },
 
-  /** Listado operativo: los ocultos solo se consultan en la ruta dedicada `/ocultos`. */
-  async list(_incluirOcultos = false) {
+  async list() {
     return prisma.vehiculos.findMany({
       where: {
         deleted_at: null, // Solo vehículos no eliminados
-        oculto: false,
       },
       include: {
         conductores: {
@@ -54,7 +52,7 @@ export const VehiculosService = {
 
   async findById(id: string) {
     return prisma.vehiculos.findFirst({
-      where: { id, deleted_at: null, oculto: false },
+      where: { id, deleted_at: null },
       include: {
         conductores: {
           select: {
@@ -156,19 +154,18 @@ export const VehiculosService = {
 
   async findByPlaca(placa: string) {
     return prisma.vehiculos.findFirst({
-      where: { placa, deleted_at: null, oculto: false },
+      where: { placa, deleted_at: null },
       include: {
         conductores: true,
       },
     });
   },
 
-  // Selectores operativos: nunca ofrecen vehículos ocultos.
+  // Selectores operativos: excluyen únicamente vehículos retirados.
   async listBasicos() {
     return prisma.vehiculos.findMany({
       where: {
         deleted_at: null,
-        oculto: false,
       },
       select: {
         id: true,
@@ -177,7 +174,6 @@ export const VehiculosService = {
         modelo: true,
         clase_vehiculo: true,
         estado: true,
-        oculto: true,
         conductores: {
           select: {
             id: true,
@@ -191,72 +187,6 @@ export const VehiculosService = {
       },
     });
   },
-
-  /**
-   * Obtener vehículos ocultos (admin only)
-   */
-  async obtenerOcultos() {
-    return prisma.vehiculos.findMany({
-      where: {
-        deleted_at: null,
-        oculto: true, // Solo vehículos ocultos
-      },
-      include: {
-        conductores: {
-          select: {
-            id: true,
-            nombre: true,
-            apellido: true,
-            email: true,
-            telefono: true,
-            estado: true,
-          },
-        },
-      },
-      orderBy: {
-        updated_at: "desc",
-      },
-    });
-  },
-
-  /**
-   * Cambiar estado de ocultamiento de un vehículo
-   */
-  async cambiarEstadoOculto(id: string, oculto: boolean) {
-    const now = new Date();
-    return prisma.vehiculos.update({
-      where: { id },
-      data: {
-        oculto,
-        updated_at: now,
-      },
-      include: {
-        conductores: {
-          select: {
-            id: true,
-            nombre: true,
-            apellido: true,
-            email: true,
-            telefono: true,
-          },
-        },
-      },
-    });
-  },
-
-  // Operaciones masivas: Ocultar/Mostrar
-  async cambiarOcultoMasivo(ids: string[], oculto: boolean) {
-    return prisma.vehiculos.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: {
-        oculto,
-        updated_at: new Date(),
-      },
-    });
-  },
-
   // Operaciones masivas: Soft Delete
   async eliminarMasivo(ids: string[]) {
     return prisma.vehiculos.updateMany({

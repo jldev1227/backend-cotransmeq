@@ -29,7 +29,6 @@ export const ConductoresService = {
     return prisma.conductores.findMany({
       where: {
         deleted_at: null,
-        oculto: false,
         estado: {
           notIn: ['inactivo', 'retirado', 'suspendido']
         }
@@ -40,7 +39,6 @@ export const ConductoresService = {
         apellido: true,
         numero_identificacion: true,
         estado: true,
-        oculto: true
       },
       orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }]
     })
@@ -55,18 +53,15 @@ export const ConductoresService = {
     limit?: number;
     /** Orden alfabético por nombre y apellido (A–Z por defecto). */
     orden?: "asc" | "desc";
-    /** Deprecated: los ocultos solo se consultan en `/ocultos`. */
-    incluirOcultos?: boolean;
+    mostrar_auditoria?: boolean;
   }) {
     const orden = filters?.orden === "desc" ? "desc" : "asc";
     const page = filters?.page || 1;
     const limit = filters?.limit || 50;
     const skip = (page - 1) * limit;
 
-    const where: any = {
-      oculto: false, // ← FILTRAR OCULTOS POR DEFECTO
-      deleted_at: null, // ← FILTRAR ELIMINADOS
-    };
+    const where: any = { deleted_at: null };
+    if (filters?.mostrar_auditoria !== undefined) where.mostrar_auditoria = filters.mostrar_auditoria;
     // Filtro por estado
     //
     // Normalizado igual que la escritura: el listado manda el filtro con el
@@ -124,6 +119,7 @@ export const ConductoresService = {
           vencimiento_licencia: true,
           sede_trabajo: true,
           tipo_sangre: true,
+          mostrar_auditoria: true,
           created_at: true,
           updated_at: true,
         },
@@ -185,7 +181,7 @@ export const ConductoresService = {
   // Obtener conductor por ID
   async obtenerPorId(id: string) {
     const conductor = await prisma.conductores.findFirst({
-      where: { id, deleted_at: null, oculto: false },
+      where: { id, deleted_at: null },
       include: {
         vehiculos: {
           select: {
@@ -313,6 +309,7 @@ export const ConductoresService = {
         vencimiento_licencia: vencimientoLicencia,
         sede_trabajo: normalizarSedeTrabajo(data.sede_trabajo),
         tipo_sangre: normalizarTipoSangre(data.tipo_sangre),
+        mostrar_auditoria: data.mostrar_auditoria ?? false,
         creado_por_id,
         created_at: new Date(),
         updated_at: new Date(),
@@ -363,9 +360,7 @@ export const ConductoresService = {
       }
     }
 
-    /// Fuera a propósito: `password`, `permisos` y `oculto` son campos sensibles;
-    /// este PUT edita solo la ficha. `oculto` tiene su propia ruta con control de
-    /// área (`PATCH …/ocultar`) y la interfaz no envía ninguno de los tres aquí.
+    /// Fuera a propósito: las credenciales y los permisos no se editan desde esta ficha.
     const allowedFields = [
       "nombre",
       "apellido",
@@ -393,6 +388,7 @@ export const ConductoresService = {
       "estado",
       "sede_trabajo",
       "tipo_sangre",
+      "mostrar_auditoria",
     ];
 
     const cleanData: any = {};
@@ -831,21 +827,6 @@ export const ConductoresService = {
       olvidarTokensPortalEnCache();
     });
   },
-
-  // Operaciones masivas: Ocultar/Mostrar
-  async cambiarOcultoMasivo(ids: string[], oculto: boolean, actualizado_por_id?: string) {
-    return prisma.conductores.updateMany({
-      where: {
-        id: { in: ids },
-      },
-      data: {
-        oculto,
-        actualizado_por_id,
-        updated_at: new Date(),
-      },
-    });
-  },
-
   // Operaciones masivas: Soft Delete
   async eliminarMasivo(ids: string[], actualizado_por_id?: string) {
     return prisma.conductores.updateMany({
@@ -948,86 +929,5 @@ export const ConductoresService = {
     }
 
     return { message: "Foto eliminada exitosamente" };
-  },
-
-  // Obtener conductores ocultos (solo admin)
-  async obtenerOcultos(filters?: {
-    search?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const page = filters?.page || 1;
-    const limit = filters?.limit || 50;
-    const skip = (page - 1) * limit;
-
-    const where: any = {
-      oculto: true, // Solo los ocultos
-    };
-
-    // Búsqueda
-    if (filters?.search) {
-      where.OR = [
-        { nombre: { contains: filters.search, mode: "insensitive" } },
-        { apellido: { contains: filters.search, mode: "insensitive" } },
-        {
-          numero_identificacion: {
-            contains: filters.search,
-            mode: "insensitive",
-          },
-        },
-      ];
-    }
-
-    const [conductores, total] = await Promise.all([
-      prisma.conductores.findMany({
-        where,
-        select: {
-          id: true,
-          nombre: true,
-          apellido: true,
-          numero_identificacion: true,
-          email: true,
-          telefono: true,
-          estado: true,
-          sede_trabajo: true,
-          cargo: true,
-          salario_base: true,
-          oculto: true,
-          created_at: true,
-          updated_at: true,
-        },
-        orderBy: { nombre: "asc" },
-        skip,
-        take: limit,
-      }),
-      prisma.conductores.count({ where }),
-    ]);
-
-    return {
-      data: conductores,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
-  },
-
-  // Cambiar estado oculto (solo admin)
-  async cambiarEstadoOculto(id: string, oculto: boolean) {
-    return prisma.conductores.update({
-      where: { id },
-      data: {
-        oculto,
-        updated_at: new Date(),
-      },
-      select: {
-        id: true,
-        nombre: true,
-        apellido: true,
-        oculto: true,
-      },
-    });
   },
 };

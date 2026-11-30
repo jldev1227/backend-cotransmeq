@@ -1,7 +1,7 @@
 /**
  * Eventos de tiempo real del módulo de Vehículos (flota).
  *
- * El módulo solo emitía `vehiculo:oculto` y `vehiculos:actualizacion-masiva`,
+ * El módulo no emitía los eventos de ficha que la página necesitaba,
  * mientras que `/dashboard/flota` escuchaba `vehiculo-creado`,
  * `vehiculo-actualizado` y `vehiculo-eliminado` (líneas 246-248). Ninguno de
  * los tres existía, así que dar de alta un vehículo no le llegaba a nadie:

@@ -94,7 +94,7 @@ export async function avisarVencimientosDocumentosConductor(): Promise<{ documen
     SELECT f.conductor_id, trim(c.nombre || ' ' || c.apellido) AS conductor, f.categoria, f.vence,
            (f.vence - (now() AT TIME ZONE 'America/Bogota')::date)::int AS dias
     FROM fechas f
-    JOIN conductores c ON c.id = f.conductor_id AND c.deleted_at IS NULL AND c.oculto = false
+    JOIN conductores c ON c.id = f.conductor_id AND c.deleted_at IS NULL
       AND c.estado::text NOT IN (${Prisma.join(ESTADOS_FUERA)})
     WHERE f.vence IS NOT NULL
       AND f.vence <= (now() AT TIME ZONE 'America/Bogota')::date + ${VENTANA_DIAS}::int

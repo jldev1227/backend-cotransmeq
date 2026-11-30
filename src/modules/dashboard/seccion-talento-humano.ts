@@ -15,6 +15,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma'
 import type { ContextoSeccion } from './dashboard.routes'
 import { descansosRecientes, rankingDiasLaborados, DIAS_CICLO, VENTANA_DIAS } from './seccion-hseq'
+import { condicionAuditoriaPesv } from '../../lib/modo-auditoria-pesv'
 
 const ESTADOS_FUERA = ['inactivo', 'retirado', 'desvinculado']
 const LICENCIA_PROXIMOS_DIAS = 60
@@ -43,7 +44,7 @@ export const CAMPOS_FICHA: Array<{ campo: string; etiqueta: string; grupo: 'iden
   { campo: 'vencimiento_licencia', etiqueta: 'vencimiento de licencia', grupo: 'licencia' },
 ]
 
-const vinculadoSql = Prisma.sql`c.deleted_at IS NULL AND c.oculto = false AND c.tipo_contrato IS NOT NULL AND c.tipo_contrato <> '' AND c.fecha_ingreso IS NOT NULL AND c.estado::text NOT IN (${Prisma.join(ESTADOS_FUERA)})`
+const vinculadoSql = () => Prisma.sql`c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND c.tipo_contrato IS NOT NULL AND c.tipo_contrato <> '' AND c.fecha_ingreso IS NOT NULL AND c.estado::text NOT IN (${Prisma.join(ESTADOS_FUERA)})`
 
 export async function leerSeguridadSocialDefecto(): Promise<SeguridadSocialDefecto> {
   const fila = await prisma.configuracion_empresa.findUnique({ where: { clave: CLAVE_SEGURIDAD_SOCIAL } })
@@ -69,7 +70,7 @@ export async function aplicarSeguridadSocialDefecto(valor: SeguridadSocialDefect
     const col = Prisma.raw(campo)
     const r = await prisma.$executeRaw(Prisma.sql`
       UPDATE conductores c SET ${col} = ${v}, updated_at = now()
-      WHERE ${vinculadoSql} AND (c.${col} IS NULL OR c.${col} = '')`)
+      WHERE ${vinculadoSql()} AND (c.${col} IS NULL OR c.${col} = '')`)
     resultado[campo] = Number(r)
   }
   return resultado
@@ -83,11 +84,11 @@ export async function seccionTalentoHumano(ctx: ContextoSeccion): Promise<Record
       SELECT c.id, trim(c.nombre || ' ' || c.apellido) AS conductor, c.tipo_contrato, c.fecha_ingreso, c.estado::text AS estado,
              c.numero_identificacion, c.fecha_nacimiento, c.genero, c.tipo_sangre, c.telefono, c.email, c.direccion,
              c.salario_base, c.eps, c.fondo_pension, c.arl, c.categoria_licencia, c.vencimiento_licencia
-      FROM conductores c WHERE ${vinculadoSql} ORDER BY c.nombre, c.apellido`),
+      FROM conductores c WHERE ${vinculadoSql()} ORDER BY c.nombre, c.apellido`),
     prisma.$queryRaw<Array<{ id: string; conductor: string; estado: string; fecha_ingreso: Date | null }>>(Prisma.sql`
       SELECT c.id, trim(c.nombre || ' ' || c.apellido) AS conductor, c.estado::text AS estado, c.fecha_ingreso
       FROM conductores c
-      WHERE c.deleted_at IS NULL AND c.oculto = false AND c.estado::text IN ('activo', 'disponible', 'programado', 'servicio', 'descanso')
+      WHERE c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND c.estado::text IN ('activo', 'disponible', 'programado', 'servicio', 'descanso')
         AND (c.tipo_contrato IS NULL OR c.tipo_contrato = '' OR c.fecha_ingreso IS NULL)
       ORDER BY c.nombre, c.apellido`),
     leerSeguridadSocialDefecto(),
@@ -167,7 +168,7 @@ export async function seccionTalentoHumano(ctx: ContextoSeccion): Promise<Record
   // ── Nómina (solo con acceso al módulo) ──
   if (modulos['nomina']) {
     const liqPeriodo = Prisma.sql`l.deleted_at IS NULL AND l.estado = 'Liquidado'
-      AND EXISTS (SELECT 1 FROM conductores c0 WHERE c0.id = l.conductor_id AND c0.oculto = false)
+      AND ${condicionAuditoriaPesv(Prisma.sql`EXISTS (SELECT 1 FROM conductores c0 WHERE c0.id = l.conductor_id AND c0.mostrar_auditoria = TRUE)`)}
       AND l.periodo_start <= ${periodo.hasta} AND l.periodo_end >= ${periodo.desde}`
     const [totales, mejorPagados, historico] = await Promise.all([
       prisma.$queryRaw<Array<{ n: number; neto: number; salud: number; pension: number; base: number; recargos: number; bonificaciones: number; dias: number }>>(Prisma.sql`
@@ -186,7 +187,7 @@ export async function seccionTalentoHumano(ctx: ContextoSeccion): Promise<Record
         SELECT l.periodo_start, max(l.periodo_end) AS periodo_end, count(*)::int AS n, coalesce(sum(l.sueldo_total), 0)::float AS neto,
                coalesce(sum(l.salud + l.pension), 0)::float AS salud_pension, coalesce(sum(l.salario_devengado + l.total_vacaciones), 0)::float AS base
         FROM liquidaciones l WHERE l.deleted_at IS NULL AND l.estado = 'Liquidado'
-          AND EXISTS (SELECT 1 FROM conductores c0 WHERE c0.id = l.conductor_id AND c0.oculto = false)
+          AND ${condicionAuditoriaPesv(Prisma.sql`EXISTS (SELECT 1 FROM conductores c0 WHERE c0.id = l.conductor_id AND c0.mostrar_auditoria = TRUE)`)}
           AND l.periodo_start <= ${periodo.hasta}
         GROUP BY 1 HAVING count(*) >= 3 ORDER BY 1 DESC LIMIT 6`),
     ])

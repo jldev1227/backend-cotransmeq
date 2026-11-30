@@ -10,6 +10,7 @@ import { prisma } from '../../config/prisma'
 import type { ContextoSeccion } from './dashboard.routes'
 import { enMeses } from './seccion-operaciones'
 import { idsCierresTercerosOcultos, idsFacturasConEntidadesOcultas, idsLiquidacionesServicioOcultas, idsNominasOcultas, uuidNotIn } from '../../lib/ocultos-operativos'
+import { condicionAuditoriaPesv } from '../../lib/modo-auditoria-pesv'
 
 type FuenteCosto = {
   id: string
@@ -61,15 +62,19 @@ export async function resumenFinanciero(ctx: ContextoSeccion, facturado: number,
           SELECT 'legalizados' AS tipo, count(*)::int AS cantidad, coalesce(sum(g.valor), 0)::float AS valor
           FROM viatico_gasto g JOIN viatico_anticipo a ON a.id = g.anticipo_id
           WHERE g.anulado_at IS NULL AND a.deleted_at IS NULL
-            AND EXISTS (SELECT 1 FROM conductores c WHERE c.id = a.conductor_id AND c.oculto = false)
-            AND EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = a.vehiculo_id AND v.oculto = false)
+            AND ${condicionAuditoriaPesv(Prisma.sql`(
+              EXISTS (SELECT 1 FROM conductores c WHERE c.id = a.conductor_id AND c.mostrar_auditoria = TRUE)
+              OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = a.vehiculo_id AND v.mostrar_auditoria = TRUE)
+            )`)}
             AND g.fecha >= ${periodo.desde}::date AND g.fecha <= ${periodo.hasta}::date
           UNION ALL
           SELECT 'empresa:' || g.categoria AS tipo, count(*)::int AS cantidad, coalesce(sum(g.valor), 0)::float AS valor
           FROM viatico_gasto_empresa g
           WHERE g.deleted_at IS NULL AND g.asume = 'EMPRESA'
-            AND (g.conductor_id IS NULL OR EXISTS (SELECT 1 FROM conductores c WHERE c.id = g.conductor_id AND c.oculto = false))
-            AND (g.vehiculo_id IS NULL OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = g.vehiculo_id AND v.oculto = false))
+            AND ${condicionAuditoriaPesv(Prisma.sql`(
+              EXISTS (SELECT 1 FROM conductores c WHERE c.id = g.conductor_id AND c.mostrar_auditoria = TRUE)
+              OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = g.vehiculo_id AND v.mostrar_auditoria = TRUE)
+            )`)}
             AND g.fecha >= ${periodo.desde}::date AND g.fecha <= ${periodo.hasta}::date
           GROUP BY g.categoria`)
       : Promise.resolve([]),
@@ -78,14 +83,14 @@ export async function resumenFinanciero(ctx: ContextoSeccion, facturado: number,
           SELECT count(*)::int AS cantidad, coalesce(sum(t.valor_total), 0)::float AS valor
           FROM combustible_tanqueos t
           WHERE t.deleted_at IS NULL AND t.fecha_hora >= ${periodo.inicio} AND t.fecha_hora < ${periodo.fin}
-            AND (t.vehiculo_id IS NULL OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = t.vehiculo_id AND v.oculto = false))`)
+            AND ${condicionAuditoriaPesv(Prisma.sql`EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = t.vehiculo_id AND v.mostrar_auditoria = TRUE)`)}`)
       : Promise.resolve([]),
     modulos['mantenimiento']
       ? prisma.$queryRaw<Array<{ cantidad: number; valor: number }>>(Prisma.sql`
           SELECT count(*)::int AS cantidad, coalesce(sum(e.costo), 0)::float AS valor
           FROM vehicle_maintenance_event e
           WHERE e.deleted_at IS NULL AND e.estado = 'EJECUTADO'
-            AND (e.vehiculo_id IS NULL OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = e.vehiculo_id AND v.oculto = false))
+            AND ${condicionAuditoriaPesv(Prisma.sql`EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = e.vehiculo_id AND v.mostrar_auditoria = TRUE)`)}
             AND e.fecha_ejecucion >= ${periodo.desde}::date AND e.fecha_ejecucion <= ${periodo.hasta}::date`)
       : Promise.resolve([]),
     modulos['cartera']

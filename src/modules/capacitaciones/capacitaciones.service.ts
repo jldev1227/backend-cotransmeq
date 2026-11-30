@@ -270,7 +270,7 @@ export async function listarPersonasCapacitacion() {
   const [staff, drivers] = await Promise.all([
     prisma.usuarios.findMany({ where: { activo: true }, select: { id: true, nombre: true, correo: true, area: true }, orderBy: { nombre: 'asc' } }),
     prisma.conductores.findMany({
-      where: { estado: 'activo', oculto: false, deleted_at: null },
+      where: { estado: 'activo', deleted_at: null },
       select: { id: true, nombre: true, apellido: true, numero_identificacion: true },
       orderBy: { nombre: 'asc' }
     })
@@ -296,7 +296,7 @@ export async function asignarCapacitacion(cursoId: string, input: unknown) {
   const driverIds = personas.filter((x) => x.personaTipo === 'conductor').map((x) => x.personaId)
   const [staff, drivers] = await Promise.all([
     prisma.usuarios.findMany({ where: { id: { in: staffIds }, activo: true }, select: { id: true } }),
-    prisma.conductores.findMany({ where: { id: { in: driverIds }, estado: 'activo', oculto: false, deleted_at: null }, select: { id: true } })
+    prisma.conductores.findMany({ where: { id: { in: driverIds }, estado: 'activo', deleted_at: null }, select: { id: true } })
   ])
   const validos = new Set([...staff.map((x) => 'administrativo:' + x.id), ...drivers.map((x) => 'conductor:' + x.id)])
   if (personas.some((x) => !validos.has(x.personaTipo + ':' + x.personaId))) throw new CapError('Hay personas inactivas o inexistentes.')

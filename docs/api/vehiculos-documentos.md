@@ -158,7 +158,8 @@ soporte.
   categoría que vence y avisa a las áreas `mantenimiento`, `hseq` y
   `administracion` a los 30, 15, 7 y 0 días, y hasta 3 días después de vencido.
   Un aviso por umbral (huella `docveh:<CATEGORIA>:<vence>:<umbral>` en
-  `notificacion.referencia_tipo`); deja fuera vehículos ocultos o en la papelera.
+  `notificacion.referencia_tipo`); deja fuera vehículos en la papelera. El cron
+  corre sin la preferencia PESV de un usuario y procesa todas las placas.
   Las notificaciones salen también por socket (ver
   [tareas programadas](../tareas-programadas.md)).
 - **App del conductor**: las categorías `paraConductor` se muestran en el portal a

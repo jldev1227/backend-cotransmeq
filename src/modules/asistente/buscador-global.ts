@@ -43,7 +43,7 @@ const BUSCADORES: Buscador[] = [
     buscar: async (q) =>
       (
         await prisma.conductores.findMany({
-          where: { deleted_at: null, oculto: false, AND: palabras(q).map((p) => ({ OR: [{ nombre: contiene(p) }, { apellido: contiene(p) }, { numero_identificacion: { contains: p } }] })) },
+          where: { deleted_at: null, AND: palabras(q).map((p) => ({ OR: [{ nombre: contiene(p) }, { apellido: contiene(p) }, { numero_identificacion: { contains: p } }] })) },
           select: { id: true, nombre: true, apellido: true, numero_identificacion: true },
           take: POR_TIPO,
         })
@@ -54,7 +54,7 @@ const BUSCADORES: Buscador[] = [
     buscar: async (q) =>
       (
         await prisma.vehiculos.findMany({
-          where: { deleted_at: null, oculto: false, OR: [{ placa: contiene(q.replace(/[\s-]/g, '')) }, { marca: contiene(q) }, { linea: contiene(q) }] },
+          where: { deleted_at: null, OR: [{ placa: contiene(q.replace(/[\s-]/g, '')) }, { marca: contiene(q) }, { linea: contiene(q) }] },
           select: { id: true, placa: true, marca: true, linea: true },
           take: POR_TIPO,
         })
@@ -78,10 +78,6 @@ const BUSCADORES: Buscador[] = [
         await prisma.servicio.findMany({
           where: {
             deleted_at: null,
-            AND: [
-              { OR: [{ conductor_id: null }, { conductores: { is: { oculto: false } } }] },
-              { OR: [{ vehiculo_id: null }, { vehiculos: { is: { oculto: false } } }] },
-            ],
             OR: [
               { numero_planilla: contiene(q) },
               { clientes: { nombre: contiene(q) } },
@@ -122,7 +118,7 @@ const BUSCADORES: Buscador[] = [
       const ocultos = await idsRecargosOcultos(undefined, serviciosOcultos)
       return (
         await prisma.recargos_planillas.findMany({
-          where: { deleted_at: null, ...(ocultos.length ? { id: { notIn: ocultos } } : {}), OR: [{ numero_planilla: contiene(q) }, { conductores: { AND: [{ oculto: false }, { OR: [{ nombre: contiene(q) }, { apellido: contiene(q) }] }] } }, { vehiculos: { AND: [{ oculto: false }, { placa: contiene(q.replace(/[\s-]/g, '')) }] } }] },
+          where: { deleted_at: null, ...(ocultos.length ? { id: { notIn: ocultos } } : {}), OR: [{ numero_planilla: contiene(q) }, { conductores: { OR: [{ nombre: contiene(q) }, { apellido: contiene(q) }] } }, { vehiculos: { placa: contiene(q.replace(/[\s-]/g, '')) } }] },
           select: { id: true, numero_planilla: true, mes: true, a_o: true, conductores: { select: { nombre: true, apellido: true } }, vehiculos: { select: { placa: true } } },
           orderBy: { created_at: 'desc' },
           take: POR_TIPO,

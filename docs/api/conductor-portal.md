@@ -796,9 +796,9 @@ documento no tiene archivo cargado).
 - **La papelera corta el uso, no la emisión.** `solicitar-acceso` y
   `verificar-token` no miran `deleted_at`: un conductor en la papelera recibe el
   correo con un token nuevo y `verificar-token` lo valida, pero cada petición
-  siguiente responde 401 «Tu acceso al portal venció o fue revocado». Un
-  conductor oculto sigue entrando: la comprobación de registro solo mira
-  `deleted_at`. `solicitar-acceso` lee `estado` pero no lo usa.
+  siguiente responde 401 «Tu acceso al portal venció o fue revocado». La
+  clasificación PESV no bloquea el portal del conductor; la comprobación de
+  registro solo mira `deleted_at`. `solicitar-acceso` lee `estado` pero no lo usa.
   `conductor-portal.routes.ts`.
 - El JWT viaja en la query del enlace y sirve 30 días, todas las veces
   (`conductor_token.used` nunca se marca).
@@ -835,8 +835,9 @@ documento no tiene archivo cargado).
   control de tamaño llega a 1,8 MB, pero el `bodyLimit` por defecto de Fastify
   (1 MiB) corta antes con 413.
 - `GET /dias-laborados/clientes` y `/vehiculos` entregan a cualquier conductor el
-  catálogo completo: clientes con NIT (ocultos incluidos, sin la marca `oculto`) y
-  la flota entera con el `conductor_id` de cada vehículo.
+  catálogo completo: clientes con NIT (incluidos los ocultos) y la flota no
+  eliminada con el `conductor_id` de cada vehículo. El modo PESV del dashboard no
+  aplica al token separado del portal.
 - En `dias-laborados:registro-actualizado`, `conductor_apellido` va siempre
   vacío: el token no lo trae (`conductor_nombre` ya es el nombre completo).
 - La clave de Mapbox se lee directo de `process.env` (`VITE_MAPBOX_ACCESS_TOKEN` o

@@ -149,7 +149,6 @@ export class RecorridosCanvasService {
       where: {
         fecha: { gte: desde, lt: hasta },
         deleted_at: null,
-        conductor: { oculto: false },
         ...(diasOcultos.length ? { id: { notIn: diasOcultos } } : {}),
         ...(conductorIds?.length ? { conductor_id: { in: conductorIds } } : {}),
       },

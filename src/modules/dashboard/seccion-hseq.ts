@@ -20,6 +20,7 @@ import type { ContextoSeccion } from './dashboard.routes'
 import { diasDelPeriodo, hoyBogota, type Periodo } from './periodo'
 import { coberturaHoraria, enMeses, horaPromedio, jornadasDelPeriodo, picoDe } from './seccion-operaciones'
 import { idsDiasLaboralesOcultos, uuidNotIn } from '../../lib/ocultos-operativos'
+import { condicionAuditoriaPesv } from '../../lib/modo-auditoria-pesv'
 
 export const CODIGOS_PREOPERACIONAL = ['HSEQ-FR-08', 'HSEQ-FR-09']
 /** Ciclo 21-9: a partir de aquí el conductor debería estar descansando. */
@@ -98,7 +99,7 @@ export async function rankingDiasLaborados(periodo: Periodo) {
            count(*) FILTER (WHERE r.tipo = 'DISPONIBLE')::int AS disponibles,
            count(*) FILTER (WHERE r.tipo = 'DESCANSO')::int AS descansos
     FROM registro_dia_laboral r JOIN conductores c ON c.id = r.conductor_id
-    WHERE r.deleted_at IS NULL AND c.oculto = false AND r.fecha >= ${periodo.desde}::date AND r.fecha <= ${periodo.hasta}::date ${filtroOcultos}
+    WHERE r.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND r.fecha >= ${periodo.desde}::date AND r.fecha <= ${periodo.hasta}::date ${filtroOcultos}
     GROUP BY 1, 2 ORDER BY 3 DESC`)
 }
 
@@ -110,7 +111,7 @@ export async function descansosRecientes(): Promise<ControlDescanso[]> {
   const registros = await prisma.$queryRaw<Array<{ conductor_id: string; conductor: string; fecha: Date; tipo: string }>>(Prisma.sql`
     SELECT r.conductor_id, trim(c.nombre || ' ' || c.apellido) AS conductor, r.fecha, r.tipo
     FROM registro_dia_laboral r JOIN conductores c ON c.id = r.conductor_id
-    WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL AND c.oculto = false AND r.fecha >= ${ventanaDesde}::date ${filtroOcultos}
+    WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND r.fecha >= ${ventanaDesde}::date ${filtroOcultos}
     ORDER BY r.conductor_id, r.fecha`)
   const nombres = new Map<string, string>()
   for (const r of registros) nombres.set(r.conductor_id, r.conductor)
@@ -130,8 +131,10 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
     JOIN form_versions v ON v.id = s.version_id
     JOIN form_definitions d ON d.id = v.form_id AND d.code IN (${Prisma.join(CODIGOS_PREOPERACIONAL)})`
   const envioVisible = Prisma.sql`
-    AND (s.conductor_id IS NULL OR EXISTS (SELECT 1 FROM conductores c WHERE c.id = s.conductor_id AND c.oculto = false))
-    AND (s.vehicle_id IS NULL OR EXISTS (SELECT 1 FROM vehiculos v0 WHERE v0.id = s.vehicle_id AND v0.oculto = false))`
+    AND ${condicionAuditoriaPesv(Prisma.sql`(
+      EXISTS (SELECT 1 FROM conductores c WHERE c.id = s.conductor_id AND c.mostrar_auditoria = TRUE)
+      OR EXISTS (SELECT 1 FROM vehiculos v0 WHERE v0.id = s.vehicle_id AND v0.mostrar_auditoria = TRUE)
+    )`)}`
   const enviosPeriodo = Prisma.sql`s.deleted_at IS NULL AND s.status = 'SUBMITTED'
     AND s.business_date >= ${periodo.desde}::date AND s.business_date <= ${periodo.hasta}::date ${envioVisible}`
 
@@ -146,7 +149,7 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
     registrosVentana,
     sueno,
   ] = await Promise.all([
-    prisma.conductores.groupBy({ by: ['estado'], where: { deleted_at: null, oculto: false }, _count: { _all: true } }),
+    prisma.conductores.groupBy({ by: ['estado'], where: { deleted_at: null }, _count: { _all: true } }),
     prisma.$queryRaw<Array<{ id: string; conductor: string; cliente: string | null; placa: string | null; servicio_id: string | null; fecha_realizacion: Date | null; preop_hoy: boolean }>>(Prisma.sql`
       SELECT c.id, trim(c.nombre || ' ' || c.apellido) AS conductor, e.nombre AS cliente, v.placa, sv.id AS servicio_id, sv.fecha_realizacion,
              EXISTS (
@@ -160,13 +163,12 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
         ORDER BY s2.fecha_realizacion DESC NULLS LAST LIMIT 1
       ) sv ON true
       LEFT JOIN empresas e ON e.id = sv.cliente_id
-      LEFT JOIN vehiculos v ON v.id = sv.vehiculo_id AND v.oculto = false
-      WHERE c.deleted_at IS NULL AND c.oculto = false AND c.estado = 'servicio'
-        AND (sv.id IS NULL OR sv.vehiculo_id IS NULL OR v.id IS NOT NULL)
+      LEFT JOIN vehiculos v ON v.id = sv.vehiculo_id
+      WHERE c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND c.estado = 'servicio'
       ORDER BY preop_hoy ASC, conductor`),
     prisma.$queryRaw<Array<{ n: number }>>(Prisma.sql`
       SELECT count(*)::int AS n FROM conductores c
-      WHERE c.deleted_at IS NULL AND c.oculto = false AND c.estado = 'servicio' AND NOT EXISTS (
+      WHERE c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND c.estado = 'servicio' AND NOT EXISTS (
         SELECT 1 FROM form_submissions s ${preop}
         WHERE s.deleted_at IS NULL AND s.status = 'SUBMITTED' AND s.conductor_id = c.id AND s.business_date = ${hoy}::date ${envioVisible})`),
     prisma.$queryRaw<Array<{ dia: string; n: number; conductores: number }>>(Prisma.sql`
@@ -190,12 +192,12 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
              count(*) FILTER (WHERE r.tipo = 'DISPONIBLE')::int AS disponibles,
              count(*) FILTER (WHERE r.tipo = 'DESCANSO')::int AS descansos
       FROM registro_dia_laboral r JOIN conductores c ON c.id = r.conductor_id
-      WHERE r.deleted_at IS NULL AND c.oculto = false AND r.fecha >= ${periodo.desde}::date AND r.fecha <= ${periodo.hasta}::date ${filtroDiasVisibles}
+      WHERE r.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND r.fecha >= ${periodo.desde}::date AND r.fecha <= ${periodo.hasta}::date ${filtroDiasVisibles}
       GROUP BY 1, 2 ORDER BY 3 DESC`),
     prisma.$queryRaw<Array<{ conductor_id: string; conductor: string; fecha: Date; tipo: string }>>(Prisma.sql`
       SELECT r.conductor_id, trim(c.nombre || ' ' || c.apellido) AS conductor, r.fecha, r.tipo
       FROM registro_dia_laboral r JOIN conductores c ON c.id = r.conductor_id
-      WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL AND c.oculto = false AND r.fecha >= ${ventanaDesde}::date ${filtroDiasVisibles}
+      WHERE r.deleted_at IS NULL AND c.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE`)} AND r.fecha >= ${ventanaDesde}::date ${filtroDiasVisibles}
       ORDER BY r.conductor_id, r.fecha`),
     prisma.$queryRaw<Array<{ conductor_id: string; promedio: number | null; cortas: number; total: number }>>(Prisma.sql`
       SELECT s.conductor_id, avg(a.value_decimal)::float AS promedio,
@@ -263,8 +265,8 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
       FROM dias_laborales_planillas d
       JOIN recargos_planillas p ON p.id = d.recargo_planilla_id
       JOIN conductores c ON c.id = p.conductor_id
-      JOIN vehiculos v ON v.id = p.vehiculo_id AND v.oculto = false
-      WHERE d.deleted_at IS NULL AND p.deleted_at IS NULL AND c.oculto = false AND ${enMeses(Prisma.sql`(p."año", p.mes)`, periodo)}
+      JOIN vehiculos v ON v.id = p.vehiculo_id
+      WHERE d.deleted_at IS NULL AND p.deleted_at IS NULL AND ${condicionAuditoriaPesv(Prisma.sql`c.mostrar_auditoria = TRUE OR v.mostrar_auditoria = TRUE`)} AND ${enMeses(Prisma.sql`(p."año", p.mes)`, periodo)}
       GROUP BY 1, 2`)
     const suenoPor = new Map(sueno.map((s) => [s.conductor_id, s]))
     const fatiga = jornadas
@@ -316,8 +318,10 @@ export async function seccionHseq(ctx: ContextoSeccion): Promise<Record<string, 
     const porHora = await prisma.$queryRaw<Array<{ h: number; n: number }>>(Prisma.sql`
       SELECT extract(hour FROM s.fecha_realizacion AT TIME ZONE 'America/Bogota')::int AS h, count(*)::int AS n
       FROM servicios s WHERE s.deleted_at IS NULL AND s.fecha_realizacion >= ${inicio} AND s.fecha_realizacion < ${fin}
-        AND (s.conductor_id IS NULL OR EXISTS (SELECT 1 FROM conductores c WHERE c.id = s.conductor_id AND c.oculto = false))
-        AND (s.vehiculo_id IS NULL OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = s.vehiculo_id AND v.oculto = false)) GROUP BY 1`)
+        AND ${condicionAuditoriaPesv(Prisma.sql`(
+          EXISTS (SELECT 1 FROM conductores c WHERE c.id = s.conductor_id AND c.mostrar_auditoria = TRUE)
+          OR EXISTS (SELECT 1 FROM vehiculos v WHERE v.id = s.vehiculo_id AND v.mostrar_auditoria = TRUE)
+        )`)} GROUP BY 1`)
     const dist = new Array<number>(24).fill(0)
     for (const r of porHora) dist[r.h] = r.n
     data.hora_realizacion = { distribucion: dist, promedio: horaPromedio(dist), pico: picoDe(dist) }

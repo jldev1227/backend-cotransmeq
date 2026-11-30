@@ -187,8 +187,8 @@ Solo días y tramos vivos; `adjuntos` con URL firmada de 1 h.
 
 Catálogos para los selects del modal de carga masiva. `{ success, data, count }`
 con los clientes sin borrar (`{ id, nombre, nit, tipo, oculto }`) o los vehículos
-sin borrar (`{ id, placa, marca, linea, modelo, estado, conductor_id, oculto }`).
-Los ocultos llegan con su marca: no se filtran.
+sin borrar (`{ id, placa, marca, linea, modelo, estado, conductor_id }`). En modo
+auditoría, los vehículos se filtran por su clasificación PESV.
 
 ### `POST /api/dias-laborados/admin/registros-masivos`
 

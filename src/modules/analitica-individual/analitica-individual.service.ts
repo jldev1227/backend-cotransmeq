@@ -174,7 +174,7 @@ async function conductor(id: string, periodo: PeriodoAnalitica) {
     idsExtractosOcultos(ocultas),
   ])
   const [ficha, jornadas, servicios, planillas, liquidaciones, formularios, extractos] = await Promise.all([
-    prisma.conductores.findFirst({ where: { id, deleted_at: null, oculto: false } }),
+    prisma.conductores.findFirst({ where: { id, deleted_at: null } }),
     prisma.registro_dia_laboral.findMany({
       where: { conductor_id: id, fecha: { gte: periodo.desde, lte: periodo.hasta }, deleted_at: null, id: { notIn: diasOcultos } },
       select: {
@@ -371,7 +371,7 @@ async function vehiculo(id: string, periodo: PeriodoAnalitica) {
   ])
   const [ficha, segmentos, jornadasMantenimiento, servicios, planillas, formularios, ordenes, recargos, documentos] =
     await Promise.all([
-      prisma.vehiculos.findFirst({ where: { id, deleted_at: null, oculto: false } }),
+      prisma.vehiculos.findFirst({ where: { id, deleted_at: null } }),
       prisma.registro_dia_laboral_segmento.findMany({
         where: {
           vehiculo_id: id,
@@ -710,7 +710,7 @@ async function tercero(id: string, periodo: PeriodoAnalitica) {
   const [ficha, vehiculos, cierres] = await Promise.all([
     prisma.terceros.findFirst({ where: { id, deleted_at: null } }),
     prisma.vehiculos.findMany({
-      where: { tercero_propietario_id: id, deleted_at: null, oculto: false },
+      where: { tercero_propietario_id: id, deleted_at: null },
       select: { id: true, placa: true, marca: true, linea: true, modelo: true, estado: true },
       orderBy: { placa: 'asc' },
     }),

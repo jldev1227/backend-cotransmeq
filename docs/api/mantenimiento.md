@@ -137,15 +137,15 @@ salen como número.
 
 **Respuesta 200** — `data`:
 `{ hoy, categorias: [{ clave, etiqueta, sugerenciaKm, sugerenciaMeses }], umbrales: { km: 500, dias: 15 }, vehiculos: [{ id, placa, marca, linea, kilometraje, estado }] }`.
-Vehículos no eliminados ni ocultos, por placa; `kilometraje` es `null` si la ficha
-tiene 0.
+Vehículos no eliminados, por placa; en modo auditoría solo aparecen los marcados
+para PESV. `kilometraje` es `null` si la ficha tiene 0.
 
 ### `GET /api/mantenimiento/resumen`
 
 **Respuesta 200** — `data`:
 `{ hoy, planes: { vencido, proximo, al_dia, sin_datos, pausado, total }, ordenes: { abiertas, programadas, en_curso }, costo_mes: { mes: "YYYY-MM", total, ordenes } }`.
-Los planes son los de vehículos no eliminados ni ocultos; el costo del mes suma las
-OT `EJECUTADO` con fecha de ejecución en el mes en curso.
+Los planes son los de vehículos no eliminados y, en modo auditoría, clasificados
+para PESV; el costo del mes suma las OT `EJECUTADO` con fecha de ejecución en el mes en curso.
 
 ### `GET /api/mantenimiento/planes`
 
@@ -164,8 +164,9 @@ OT `EJECUTADO` con fecha de ejecución en el mes en curso.
 `conteos` (`{ vencido, proximo, al_dia, sin_datos, pausado, total }`) se calcula
 sobre la búsqueda sin el filtro de estado, para que las pastillas digan cuántos hay
 de cada uno. Orden: urgencia (estado y, dentro de él, cercanía relativa a su umbral)
-y luego placa. Solo planes vivos de vehículos no eliminados ni ocultos; se evalúa la
-flota entera en memoria porque el estado no es una columna.
+y luego placa. Solo planes vivos de vehículos no eliminados y, en modo auditoría,
+clasificados para PESV; se evalúa la flota visible para el usuario en memoria
+porque el estado no es una columna.
 
 ### `GET /api/mantenimiento/planes/:id`
 
@@ -367,8 +368,8 @@ Pestaña «Mantenimiento» de la ficha del vehículo.
 `{ vehiculo: { id, placa, km_actual }, planes: [plan], conteos, ordenes: [OT], costos: { historico, ultimos_12_meses, anio_actual } }`.
 `planes` va por urgencia (incluye los pausados); `ordenes` son las 30 más
 recientes; cada costo es `{ total, ordenes }` sobre las OT `EJECUTADO` por su fecha
-de ejecución. 404 `NO_ENCONTRADO` si el vehículo no existe o está en la papelera
-(un vehículo oculto sí responde).
+de ejecución. 404 `NO_ENCONTRADO` si el vehículo no existe, está en la papelera o
+no entra en la vista PESV del usuario.
 
 ### `GET /api/mantenimiento/costos`
 

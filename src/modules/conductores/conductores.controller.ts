@@ -3,6 +3,7 @@ import { FastifyRequest, FastifyReply } from 'fastify'
 import { ConductoresService } from './conductores.service'
 import { ValorEnumInvalidoError } from './conductores.enums'
 import { getIo } from '../../sockets'
+import { puedeClasificarPesv } from '../../lib/permisos-auditoria-pesv'
 
 interface ObtenerTodosQuery {
   page?: string
@@ -11,8 +12,7 @@ interface ObtenerTodosQuery {
   estado?: string
   sede_trabajo?: string
   orden?: string
-  /** Deprecated; los ocultos solo se consultan en la ruta dedicada `/ocultos`. */
-  incluir_ocultos?: string
+  mostrar_auditoria?: string
 }
 
 interface ConductorParams {
@@ -42,6 +42,7 @@ interface ConductorBody {
   estado?: string
   observaciones?: string
   foto_url?: string
+  mostrar_auditoria?: boolean
 }
 
 /**
@@ -63,7 +64,7 @@ export const ConductoresController = {
     reply: FastifyReply
   ) {
     try {
-      const { page, limit, search, estado, sede_trabajo, orden } = request.query
+      const { page, limit, search, estado, sede_trabajo, orden, mostrar_auditoria } = request.query
 
       const filters: any = {}
       if (orden === 'asc' || orden === 'desc') filters.orden = orden
@@ -71,6 +72,8 @@ export const ConductoresController = {
       if (search) filters.search = search
       if (estado) filters.estado = estado
       if (sede_trabajo) filters.sede_trabajo = sede_trabajo
+      if (mostrar_auditoria === 'true') filters.mostrar_auditoria = true
+      if (mostrar_auditoria === 'false') filters.mostrar_auditoria = false
       if (page) filters.page = parseInt(page)
       if (limit) filters.limit = parseInt(limit)
 
@@ -157,9 +160,17 @@ export const ConductoresController = {
   ) {
     try {
       const data = request.body
+      if (data.mostrar_auditoria !== undefined) {
+        if (!puedeClasificarPesv((request as any).user)) {
+          return reply.status(403).send({ success: false, message: 'Solo Administración y Operaciones pueden definir la inclusión en PESV' })
+        }
+      }
       const creado_por_id = (request.user as any)?.id
 
       const conductor = await ConductoresService.crear(data, creado_por_id)
+      if (data.mostrar_auditoria === true) {
+        try { getIo().emit('pesv:clasificacion-actualizada', { tipo: 'conductor', id: conductor.id }) } catch { /* La creación ya se guardó; el socket solo acelera la recarga. */ }
+      }
 
       return reply.status(201).send({
         success: true,
@@ -199,9 +210,17 @@ export const ConductoresController = {
     try {
       const { id } = request.params
       const data = request.body
+      if (data.mostrar_auditoria !== undefined) {
+        if (!puedeClasificarPesv((request as any).user)) {
+          return reply.status(403).send({ success: false, message: 'Solo Administración y Operaciones pueden definir la inclusión en PESV' })
+        }
+      }
       const actualizado_por_id = (request.user as any)?.id
 
       const conductor = await ConductoresService.actualizar(id, data, actualizado_por_id)
+      if (data.mostrar_auditoria !== undefined) {
+        try { getIo().emit('pesv:clasificacion-actualizada', { tipo: 'conductor', id }) } catch { /* La clasificación ya se guardó; el socket solo acelera la recarga. */ }
+      }
 
       return reply.status(200).send({
         success: true,
@@ -428,99 +447,6 @@ export const ConductoresController = {
       })
     }
   },
-
-  // GET /conductores/ocultos
-  async obtenerOcultos(
-    request: FastifyRequest<{ Querystring: ObtenerTodosQuery }>,
-    reply: FastifyReply
-  ) {
-    try {
-      // Verificar que sea admin o de las áreas autorizadas
-      const user = (request as any).user
-      const isAuthorized = user?.area?.includes('administracion') ||
-                          user?.area?.includes('operaciones') || 
-                          user?.area?.includes('talento_humano');
-
-      if (!isAuthorized) {
-        return reply.status(403).send({
-          success: false,
-          message: 'No autorizado. Solo administradores o personal de Operaciones/Talento Humano pueden ver conductores ocultos.'
-        })
-      }
-
-      const { page, limit, search } = request.query
-
-      const conductores = await ConductoresService.obtenerOcultos({
-        page: page ? parseInt(page) : undefined,
-        limit: limit ? parseInt(limit) : undefined,
-        search
-      })
-
-      return reply.send({
-        success: true,
-        ...conductores
-      })
-    } catch (error: any) {
-      return reply.status(500).send({
-        success: false,
-        message: 'Error al obtener conductores ocultos',
-        error: error.message
-      })
-    }
-  },
-
-  // PATCH /conductores/:id/ocultar
-  async cambiarEstadoOculto(
-    request: FastifyRequest<{
-      Params: ConductorParams
-      Body: { oculto: boolean }
-    }>,
-    reply: FastifyReply
-  ) {
-    try {
-      // Verificar que sea admin o de las áreas autorizadas
-      const user = (request as any).user
-      const isAuthorized = user?.area?.includes('administracion') ||
-                          user?.area?.includes('operaciones') || 
-                          user?.area?.includes('talento_humano');
-
-      if (!isAuthorized) {
-        return reply.status(403).send({
-          success: false,
-          message: 'No autorizado. Solo administradores o personal de Operaciones/Talento Humano pueden ocultar/mostrar conductores.'
-        })
-      }
-
-      const { id } = request.params
-      const { oculto } = request.body
-
-      const conductor = await ConductoresService.cambiarEstadoOculto(id, oculto)
-
-      // Emitir evento via socket para actualizar en tiempo real de forma segura
-      try {
-        const io = getIo()
-        if (io) {
-          io.emit('conductor:oculto', { id, oculto })
-        }
-      } catch (socketError) {
-        console.warn('No se pudo emitir evento socket individual:', (socketError as any).message)
-      }
-
-      return reply.send({
-        success: true,
-        message: oculto ? 'Conductor ocultado exitosamente' : 'Conductor visible nuevamente',
-        data: conductor
-      })
-    } catch (error: any) {
-      console.error('Error en cambiarEstadoOculto:', error)
-      return reply.status(500).send({
-        success: false,
-        message: 'Error al cambiar estado de visibilidad',
-        error: error.message
-      })
-    }
-  },
-
   // GET /conductores/papelera
   async obtenerPapelera(
     request: FastifyRequest<{ Querystring: ObtenerTodosQuery }>,
@@ -666,7 +592,7 @@ export const ConductoresController = {
     request: FastifyRequest<{
       Body: {
         ids: string[]
-        accion: 'ocultar' | 'mostrar' | 'eliminar' | 'restaurar'
+        accion: 'eliminar' | 'restaurar'
       }
     }>,
     reply: FastifyReply
@@ -699,14 +625,6 @@ export const ConductoresController = {
 
       try {
         switch (accion) {
-          case 'ocultar':
-            result = await ConductoresService.cambiarOcultoMasivo(ids, true, actualizado_por_id)
-            message = `${result?.count || 0} conductores ocultados`
-            break
-          case 'mostrar':
-            result = await ConductoresService.cambiarOcultoMasivo(ids, false, actualizado_por_id)
-            message = `${result?.count || 0} conductores visibles nuevamente`
-            break
           case 'eliminar':
             result = await ConductoresService.eliminarMasivo(ids, actualizado_por_id)
             message = `${result?.count || 0} conductores movidos a la papelera`

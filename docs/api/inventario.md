@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-903 rutas en 68 módulos, más `GET /` (salud) y las que
+899 rutas en 68 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -24,7 +24,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`clientes`](./clientes.md) | 15 |
 | [`combustible`](./combustible.md) | 11 |
 | [`conductor-portal`](./conductor-portal.md) | 47 |
-| [`conductores`](./conductores.md) | 16 |
+| [`conductores`](./conductores.md) | 14 |
 | [`conductores-documentos`](./conductores-documentos.md) | 6 |
 | [`contabilidad`](./contabilidad.md) | 2 |
 | [`custom-places`](./custom-places.md) | 5 |
@@ -74,7 +74,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`solicitudes-web`](./solicitudes-web.md) | 5 |
 | [`terceros`](./terceros.md) | 7 |
 | [`usuarios`](./usuarios.md) | 16 |
-| [`vehiculos`](./vehiculos.md) | 11 |
+| [`vehiculos`](./vehiculos.md) | 9 |
 | [`vehiculos-documentos`](./vehiculos-documentos.md) | 6 |
 | [`viaticos`](./viaticos.md) | 30 |
 
@@ -368,22 +368,20 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/conductores` | `src/modules/conductores/conductores.routes.ts:41` |
-| POST | `/api/conductores` | `src/modules/conductores/conductores.routes.ts:47` |
-| DELETE | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:68` |
-| GET | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:44` |
-| PUT | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:50` |
-| PATCH | `/api/conductores/:id/estado` | `src/modules/conductores/conductores.routes.ts:53` |
-| DELETE | `/api/conductores/:id/foto` | `src/modules/conductores/conductores.routes.ts:77` |
-| POST | `/api/conductores/:id/foto` | `src/modules/conductores/conductores.routes.ts:71` |
-| PATCH | `/api/conductores/:id/ocultar` | `src/modules/conductores/conductores.routes.ts:56` |
-| DELETE | `/api/conductores/:id/permanente` | `src/modules/conductores/conductores.routes.ts:62` |
-| GET | `/api/conductores/:id/relaciones` | `src/modules/conductores/conductores.routes.ts:65` |
-| PATCH | `/api/conductores/:id/restaurar` | `src/modules/conductores/conductores.routes.ts:59` |
-| POST | `/api/conductores/masivo` | `src/modules/conductores/conductores.routes.ts:32` |
-| GET | `/api/conductores/ocultos` | `src/modules/conductores/conductores.routes.ts:26` |
-| GET | `/api/conductores/papelera` | `src/modules/conductores/conductores.routes.ts:29` |
-| GET | `/api/conductores/select-list` | `src/modules/conductores/conductores.routes.ts:38` |
+| GET | `/api/conductores` | `src/modules/conductores/conductores.routes.ts:35` |
+| POST | `/api/conductores` | `src/modules/conductores/conductores.routes.ts:41` |
+| DELETE | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:58` |
+| GET | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:38` |
+| PUT | `/api/conductores/:id` | `src/modules/conductores/conductores.routes.ts:44` |
+| PATCH | `/api/conductores/:id/estado` | `src/modules/conductores/conductores.routes.ts:47` |
+| DELETE | `/api/conductores/:id/foto` | `src/modules/conductores/conductores.routes.ts:67` |
+| POST | `/api/conductores/:id/foto` | `src/modules/conductores/conductores.routes.ts:61` |
+| DELETE | `/api/conductores/:id/permanente` | `src/modules/conductores/conductores.routes.ts:52` |
+| GET | `/api/conductores/:id/relaciones` | `src/modules/conductores/conductores.routes.ts:55` |
+| PATCH | `/api/conductores/:id/restaurar` | `src/modules/conductores/conductores.routes.ts:49` |
+| POST | `/api/conductores/masivo` | `src/modules/conductores/conductores.routes.ts:26` |
+| GET | `/api/conductores/papelera` | `src/modules/conductores/conductores.routes.ts:23` |
+| GET | `/api/conductores/select-list` | `src/modules/conductores/conductores.routes.ts:32` |
 
 ## conductores-documentos
 
@@ -1265,15 +1263,13 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 |---|---|---|
 | GET | `/api/flota/basicos` | `src/modules/vehiculos/vehiculos.routes.ts:25` |
 | GET | `/api/vehiculos` | `src/modules/vehiculos/vehiculos.routes.ts:43` |
-| POST | `/api/vehiculos` | `src/modules/vehiculos/vehiculos.routes.ts:103` |
-| DELETE | `/api/vehiculos/:id` | `src/modules/vehiculos/vehiculos.routes.ts:165` |
+| POST | `/api/vehiculos` | `src/modules/vehiculos/vehiculos.routes.ts:75` |
+| DELETE | `/api/vehiculos/:id` | `src/modules/vehiculos/vehiculos.routes.ts:137` |
 | GET | `/api/vehiculos/:id` | `src/modules/vehiculos/vehiculos.routes.ts:62` |
-| PUT | `/api/vehiculos/:id` | `src/modules/vehiculos/vehiculos.routes.ts:150` |
-| PATCH | `/api/vehiculos/:id/ocultar` | `src/modules/vehiculos/vehiculos.routes.ts:232` |
-| POST | `/api/vehiculos/:id/restore` | `src/modules/vehiculos/vehiculos.routes.ts:207` |
-| GET | `/api/vehiculos/deleted/list` | `src/modules/vehiculos/vehiculos.routes.ts:189` |
-| POST | `/api/vehiculos/masivo` | `src/modules/vehiculos/vehiculos.routes.ts:278` |
-| GET | `/api/vehiculos/ocultos` | `src/modules/vehiculos/vehiculos.routes.ts:77` |
+| PUT | `/api/vehiculos/:id` | `src/modules/vehiculos/vehiculos.routes.ts:122` |
+| POST | `/api/vehiculos/:id/restore` | `src/modules/vehiculos/vehiculos.routes.ts:179` |
+| GET | `/api/vehiculos/deleted/list` | `src/modules/vehiculos/vehiculos.routes.ts:161` |
+| POST | `/api/vehiculos/masivo` | `src/modules/vehiculos/vehiculos.routes.ts:203` |
 
 ## vehiculos-documentos
 

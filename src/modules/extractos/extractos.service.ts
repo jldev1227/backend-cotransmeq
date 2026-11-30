@@ -347,12 +347,12 @@ export async function opcionesFormulario() {
     listarCatalogo('CONVENIO'),
     listarCatalogo('ORIGEN_DESTINO'),
     prisma.vehiculos.findMany({
-      where: { deleted_at: null, oculto: false },
+      where: { deleted_at: null },
       select: { id: true, placa: true, modelo: true, marca: true, clase_vehiculo: true, numero_interno: true, tarjeta_operacion: true, empresa_afiliacion: true, estado: true },
       orderBy: { placa: 'asc' },
     }),
     prisma.conductores.findMany({
-      where: { deleted_at: null, oculto: false },
+      where: { deleted_at: null },
       select: { id: true, nombre: true, apellido: true, numero_identificacion: true, vencimiento_licencia: true, licencia_conduccion: true, estado: true },
       orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }],
     }),
@@ -477,14 +477,12 @@ export async function emitirExtracto(usuarioId: string, input: EmitirInput): Pro
 
     // Vehículo: se toma la ficha y se actualiza con lo digitado.
     const vehiculo = input.vehiculo.id
-      ? await tx.vehiculos.findFirst({ where: { id: input.vehiculo.id, deleted_at: null, oculto: false } })
-      : await tx.vehiculos.findFirst({ where: { placa, deleted_at: null, oculto: false } })
+      ? await tx.vehiculos.findFirst({ where: { id: input.vehiculo.id, deleted_at: null } })
+      : await tx.vehiculos.findFirst({ where: { placa, deleted_at: null } })
     if (input.vehiculo.id && !vehiculo) {
-      throw new ExtractosError('El vehículo seleccionado está oculto o ya no está disponible', 409)
+      throw new ExtractosError('El vehículo seleccionado ya no está disponible', 409)
     }
     if (!input.vehiculo.id) {
-      const oculto = await tx.vehiculos.findFirst({ where: { placa, deleted_at: null, oculto: true }, select: { id: true } })
-      if (oculto) throw new ExtractosError('El vehículo seleccionado está oculto y no se puede usar', 409)
     }
     const v = {
       modelo: limpio(input.vehiculo.modelo, 20) ?? vehiculo?.modelo ?? null,
@@ -510,7 +508,7 @@ export async function emitirExtracto(usuarioId: string, input: EmitirInput): Pro
     // La licencia verificada en el extracto es la fuente primaria de la ficha.
     const drivers: Array<{ conductor_id: string | null; nombre: string; identificacion: string | null; licencia_vigencia: Date | null; orden: number }> = []
     for (const [i, c] of conductores.entries()) {
-      const ficha = c.id ? await tx.conductores.findFirst({ where: { id: c.id, deleted_at: null, oculto: false } }) : null
+      const ficha = c.id ? await tx.conductores.findFirst({ where: { id: c.id, deleted_at: null } }) : null
       if (c.id && !ficha) throw new ExtractosError(`El conductor ${c.nombre} ya no está disponible; selecciónelo de nuevo`, 409, 'CONDUCTOR_NO_ENCONTRADO')
       const cedula = limpio(c.cedula, 50)?.replace(/[.\s]/g, '') ?? ficha?.numero_identificacion ?? null
       const vigencia = c.licencia_vigencia!

@@ -791,7 +791,6 @@ export function crearMotorImportacionFormularios(config: ImportadorConfig) {
             creado_por_id: actorId,
             created_at: new Date(),
             updated_at: new Date(),
-            oculto: false,
             nomina: false,
           },
           select: {
@@ -860,7 +859,6 @@ export function crearMotorImportacionFormularios(config: ImportadorConfig) {
           estado: "inactivo",
           created_at: new Date(),
           updated_at: new Date(),
-          oculto: false,
         },
         select: { id: true, placa: true },
       });

@@ -119,8 +119,8 @@ acotar por fechas.
 ### `GET /api/combustible/catalogos`
 
 **Respuesta 200** — `data: { vehiculos, conductores }`:
-`vehiculos: [{ id, placa, marca, linea, modelo, combustible, kilometraje, oculto }]`
-(no eliminados, ocultos incluidos, por placa) y
+`vehiculos: [{ id, placa, marca, linea, modelo, combustible, kilometraje }]`
+(no eliminados, por placa; en modo auditoría solo vehículos PESV) y
 `conductores: [{ id, nombre, apellido, numero_identificacion, estado }]` (no
 eliminados, por nombre).
 
