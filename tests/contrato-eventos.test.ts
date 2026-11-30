@@ -43,6 +43,8 @@ const RAIZ_FRONTEND = resolve(RAIZ_BACKEND, '..', 'cotransmeq-app')
  * es arreglar el emisor —no ampliar esta lista—.
  */
 const EMITIDOS_INDIRECTAMENTE: Record<string, string> = {
+	'forms:scanned-document.changed':
+		'FORM_EVENTS declara el evento y formEvents.scannedDocumentChanged lo entrega al emisor común',
 	'asistencias:formulario:updated':
 		'asistencias.controller.ts elige el nombre con un ternario y lo pasa en una variable',
 	'asistencias:formulario:disabled':
