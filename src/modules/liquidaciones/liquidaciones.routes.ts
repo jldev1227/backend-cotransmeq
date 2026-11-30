@@ -517,4 +517,52 @@ export async function liquidacionesRoutes(app: FastifyInstance) {
       }
     },
   );
+
+  // PATCH /api/liquidaciones/desprendible-control-dias-visible - Hoja OP-FR-03
+  app.patch(
+    "/liquidaciones/desprendible-control-dias-visible",
+    async (
+      request: FastifyRequest<{
+        Body: { liquidacionIds: string[]; visible: boolean };
+      }>,
+      reply: FastifyReply,
+    ) => {
+      try {
+        const { liquidacionIds, visible } = request.body as {
+          liquidacionIds: string[];
+          visible: boolean;
+        };
+
+        if (!Array.isArray(liquidacionIds) || liquidacionIds.length === 0) {
+          return reply
+            .status(400)
+            .send({ success: false, message: "liquidacionIds es requerido" });
+        }
+        if (typeof visible !== "boolean") {
+          return reply
+            .status(400)
+            .send({ success: false, message: "visible debe ser booleano" });
+        }
+
+        await prisma.liquidaciones.updateMany({
+          where: { id: { in: liquidacionIds } },
+          data: { mostrar_control_dias: visible },
+        });
+
+        return reply.send({
+          success: true,
+          message: `${liquidacionIds.length} liquidación(es) actualizadas`,
+          data: { count: liquidacionIds.length, visible },
+        });
+      } catch (error: any) {
+        request.log.error(
+          { error },
+          "Error al cambiar visibilidad de la planilla de días laborados",
+        );
+        return reply
+          .status(500)
+          .send({ success: false, message: error.message });
+      }
+    },
+  );
 }

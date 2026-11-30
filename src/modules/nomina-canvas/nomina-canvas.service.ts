@@ -1735,6 +1735,8 @@ export class NominaCanvasService {
       /// una hoja que todavía no tiene liquidación imprimirá las tablas en
       /// cuanto la tenga. Caer a `false` enseñaría apagado algo que no lo está.
       mostrarRecargos: (liquidacion as any)?.mostrar_recargos !== false,
+      /// Se conserva separado: la hoja OP-FR-03 puede imprimirse aunque se oculten los recargos.
+      mostrarControlDias: (liquidacion as any)?.mostrar_control_dias !== false,
       /// Los días del corte que no generan recargos. Las vacaciones se suman
       /// aquí y mandan sobre lo que el conductor hubiera marcado en el portal.
       conceptosDia: fusionarConceptos(
@@ -1762,9 +1764,9 @@ export class NominaCanvasService {
       repartoDisponibilidad,
       vacaciones,
       licencia,
+      incapacidad,
       devengos,
       deducciones,
-      incapacidad,
       totales,
       clientes,
       sinFilasDeRecargos,
@@ -2074,9 +2076,9 @@ export class NominaCanvasService {
     totales: ReturnType<typeof liquidarNomina>;
     vacaciones: VacacionesHoja;
     licencia: LicenciaHoja;
+    incapacidad: IncapacidadHoja;
     /// El básico con el que se liquidó, que es el de la liquidación si lo
     /// fijó y el del conductor si no. Sube porque la hoja lo enseña y lo
-    incapacidad: IncapacidadHoja;
     /// deja editar, y deducirlo fuera sería repetir aquí la misma regla.
     salarioBasicoDesprendible: number;
     salarioBasicoFijado: boolean;
@@ -2367,8 +2369,6 @@ export class NominaCanvasService {
       const iso = s.slice(0, 10);
       return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
     };
-    const vacDesde = soloFecha(l?.periodo_start_vacaciones);
-    const vacHasta = soloFecha(l?.periodo_end_vacaciones);
     const incapacidadDesde = soloFecha(l?.periodo_start_incapacidad);
     const incapacidadHasta = soloFecha(l?.periodo_end_incapacidad);
     const incapacidad: IncapacidadHoja = {
@@ -2387,6 +2387,8 @@ export class NominaCanvasService {
           : 0,
       valor: totales.valorIncapacidad,
     };
+    const vacDesde = soloFecha(l?.periodo_start_vacaciones);
+    const vacHasta = soloFecha(l?.periodo_end_vacaciones);
     const salarioVacacionesFijado = l?.salario_vacaciones != null ? dec(l.salario_vacaciones) : 0;
     const vacaciones: VacacionesHoja = {
       desde: vacDesde,
@@ -2449,8 +2451,6 @@ export class NominaCanvasService {
         editable: true,
         baseMensual: salarioBase,
       },
-      { clave: 'vacaciones', nombre: 'VACACIONES', cantidad: vacaciones.dias || null, valor: totales.totalVacaciones, editable: true },
-      /**
       ...(incapacidad.desde || incapacidad.hasta || totales.valorIncapacidad > 0
         ? [
             {
@@ -2462,6 +2462,8 @@ export class NominaCanvasService {
             },
           ]
         : []),
+      { clave: 'vacaciones', nombre: 'VACACIONES', cantidad: vacaciones.dias || null, valor: totales.totalVacaciones, editable: true },
+      /**
        * LICENCIA, justo debajo de las vacaciones y SOLO SI ESTÁ MARCADA.
        *
        * Es la prestación de maternidad o paternidad: se paga y cotiza. A
@@ -2804,9 +2806,9 @@ export class NominaCanvasService {
       totales,
       vacaciones,
       licencia,
+      incapacidad,
       salarioBasicoDesprendible: salarioBase,
       salarioBasicoFijado: l?.salario_basico != null,
-      incapacidad,
     };
   }
 }

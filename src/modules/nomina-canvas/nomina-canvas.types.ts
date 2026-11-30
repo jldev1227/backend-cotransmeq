@@ -509,8 +509,8 @@ export interface HojaNomina {
   aplicaAjusteGeopark?: boolean;
   ajusteRecargosCompletos?: boolean;
   /**
-   * Si el desprendible de ESTA liquidación imprime las tablas de recargos
-   * —la segunda página, el desglose hora a hora de cada planilla—.
+   * Si el desprendible de ESTA liquidación imprime el desglose de horas extra
+   * y recargos por planilla, placa, empresa y mes.
    *
    * La columna es `mostrar_recargos`, existe desde junio de 2026 y por
    * defecto vale `true`: el comportamiento de siempre es imprimirlas. Se
@@ -522,6 +522,8 @@ export interface HojaNomina {
    * se interpreta como `true`, que es lo que hacían.
    */
   mostrarRecargos?: boolean;
+  /** Si el desprendible imprime la planilla general OP-FR-03 de días laborados. */
+  mostrarControlDias?: boolean;
   /**
    * Los días del corte que NO generan recargos: descanso, disponibilidad,
    * mantenimiento y vacaciones.
@@ -607,10 +609,10 @@ export interface HojaNomina {
   vacaciones: VacacionesHoja;
   /// Ausente en snapshots anteriores a la licencia.
   licencia?: LicenciaHoja;
-
-  devengos: ConceptoDesprendible[];
   /// Las fechas existen desde antes del bloque; la hoja las expone para edición.
   incapacidad?: IncapacidadHoja;
+
+  devengos: ConceptoDesprendible[];
   deducciones: ConceptoDesprendible[];
   totales: ResultadoLiquidacion;
 

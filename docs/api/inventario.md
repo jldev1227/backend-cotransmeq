@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-902 rutas en 68 módulos, más `GET /` (salud) y las que
+903 rutas en 68 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -41,7 +41,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`incidentes`](./incidentes.md) | 17 |
 | [`inducciones`](./inducciones.md) | 8 |
 | [`invitaciones`](./invitaciones.md) | 5 |
-| [`liquidaciones`](./liquidaciones.md) | 27 |
+| [`liquidaciones`](./liquidaciones.md) | 28 |
 | [`liquidaciones-chat`](./liquidaciones-chat.md) | 7 |
 | [`liquidaciones-servicios`](./liquidaciones-servicios.md) | 27 |
 | [`liquidaciones-terceros`](./liquidaciones-terceros.md) | 4 |
@@ -732,6 +732,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | GET | `/api/liquidaciones/:id/pdf-desprendible` | `src/modules/liquidaciones/liquidaciones.routes.ts:70` |
 | POST | `/api/liquidaciones/:id/recargos/:recargoId/revertir-override` | `src/modules/liquidaciones/liquidaciones.routes.ts:91` |
 | GET | `/api/liquidaciones/analisis` | `src/modules/liquidaciones/liquidaciones.routes.ts:76` |
+| PATCH | `/api/liquidaciones/desprendible-control-dias-visible` | `src/modules/liquidaciones/liquidaciones.routes.ts:522` |
 | PATCH | `/api/liquidaciones/desprendible-tablas-visible` | `src/modules/liquidaciones/liquidaciones.routes.ts:475` |
 | PATCH | `/api/liquidaciones/desprendible-visible` | `src/modules/liquidaciones/liquidaciones.routes.ts:415` |
 | POST | `/api/liquidaciones/enviar-desprendibles` | `src/modules/liquidaciones/liquidaciones.routes.ts:158` |

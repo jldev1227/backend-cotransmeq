@@ -72,6 +72,7 @@ Ningún controlador recorta campos por nivel `limited` ni comprueba dueño del r
 | POST | `/api/liquidaciones/enviar-desprendibles` | `nomina:full` | Correo al conductor con enlace al portal (envío antiguo, síncrono) |
 | PATCH | `/api/liquidaciones/desprendible-visible` | `nomina:full` | Publica u oculta desprendibles en el portal |
 | PATCH | `/api/liquidaciones/desprendible-tablas-visible` | `nomina:full` | Muestra u oculta las tablas de recargos (`mostrar_recargos`) |
+| PATCH | `/api/liquidaciones/desprendible-control-dias-visible` | `nomina:full` | Muestra u oculta la planilla OP-FR-03 (`mostrar_control_dias`) |
 | GET | `/api/firmas/liquidacion/:id` | `nomina:read` | Firmas activas con URL de S3 de 15 min |
 | GET | `/api/configuraciones-liquidacion` | `nomina:read` | Configuraciones activas, de un año o de todos |
 | GET | `/api/configuraciones-liquidacion/activas` | `nomina:read` | Las activas de un año (por defecto el actual) |
@@ -290,9 +291,9 @@ PDF tamaño carta renderizado con Puppeteer desde la plantilla vigente
 min). `Content-Type: application/pdf`,
 `Content-Disposition: attachment; filename="Desprendible_<NOMBRE>_<PERIODO>.pdf"`.
 Razón social y NIT salen de `liquidaciones.es_cotransmeq` (ver Observaciones).
-**Errores:** 500 ante cualquier fallo, también si la liquidación no existe.
 Si la liquidación tiene incapacidad, incluye su remuneración, el rango de fechas
 y los días derivados del periodo.
+**Errores:** 500 ante cualquier fallo, también si la liquidación no existe.
 
 ### `POST /api/liquidaciones/generate-payslips-zip`
 
@@ -367,11 +368,21 @@ con `updated` = filas cambiadas, retiradas incluidas.
 ### `PATCH /api/liquidaciones/desprendible-tablas-visible`
 
 Body `liquidacionIds` (string[], obligatorio y no vacío: si no, 400 `liquidacionIds es requerido`)
-y `visible`. Sin esquema: `visible` no se valida y va directo a `mostrar_recargos`
-(si las páginas de recargos salen en el desprendible). Como la anterior, no
+y `visible`. Sin esquema: `visible` no se valida y va directo a `mostrar_recargos`,
+que controla las tablas de recargos del desprendible. Como la anterior, no
 filtra `deleted_at`: también cambia liquidaciones retiradas.
 Respuesta `{ success: true, message, data: { count, visible } }`, donde `count`
 es el número de ids enviados, no el de filas cambiadas.
+
+### `PATCH /api/liquidaciones/desprendible-control-dias-visible`
+
+Body `liquidacionIds` (string[], obligatorio y no vacío) y `visible` (boolean).
+Valida ambos campos y actualiza `mostrar_control_dias`, que controla por separado
+la planilla general OP-FR-03 de días laborados. También cambia liquidaciones
+retiradas, siguiendo el comportamiento de las otras rutas de visibilidad.
+Respuesta `{ success: true, message, data: { count, visible } }`.
+La visibilidad de estos anexos no modifica los valores liquidados ni los recargos
+sumados en la primera página.
 
 ### `GET /api/firmas/liquidacion/:id`
 
