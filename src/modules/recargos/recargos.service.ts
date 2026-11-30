@@ -785,26 +785,9 @@ async function calcularBreakdownParaPlanilla(planillaId: string): Promise<{
 }
 
 /** Filtros comunes para que ningún listado reintroduzca una ficha oculta. */
-function filtrosRecargoVisible() {
-  return [
-    { conductores: { oculto: false } },
-    { vehiculos: { oculto: false } },
-    {
-      OR: [
-        { servicio_id: null },
-        {
-          servicio: {
-            is: {
-              AND: [
-                { OR: [{ conductor_id: null }, { conductores: { is: { oculto: false } } }] },
-                { OR: [{ vehiculo_id: null }, { vehiculos: { is: { oculto: false } } }] },
-              ],
-            },
-          },
-        },
-      ],
-    },
-  ]
+function filtrosRecargoVisible(): any[] {
+  // El filtro PESV se inyecta por petición en la política global de Prisma.
+  return []
 }
 
 export const RecargosService = {

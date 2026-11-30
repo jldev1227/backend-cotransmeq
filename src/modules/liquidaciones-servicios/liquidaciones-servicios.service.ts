@@ -633,10 +633,6 @@ export const LiquidacionesServiciosService = {
         lte: fechaFin,
       },
       estado: { in: ["realizado", "planilla_asignada", "liquidado"] },
-      AND: [
-        { OR: [{ conductor_id: null }, { conductores: { is: { oculto: false } } }] },
-        { OR: [{ vehiculo_id: null }, { vehiculos: { is: { oculto: false } } }] },
-      ],
     };
 
     // Si se pasan IDs específicos, filtrar
@@ -2454,10 +2450,6 @@ export const LiquidacionesServiciosService = {
       where: {
         deleted_at: null,
         cliente_id,
-        AND: [
-          { OR: [{ conductor_id: null }, { conductores: { is: { oculto: false } } }] },
-          { OR: [{ vehiculo_id: null }, { vehiculos: { is: { oculto: false } } }] },
-        ],
         fecha_realizacion: {
           gte: fechaInicio,
           lte: fechaFin,

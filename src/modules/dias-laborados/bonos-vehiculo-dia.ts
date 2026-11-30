@@ -94,7 +94,7 @@ export async function vehiculosBonosSinTramo(dias: DiaBonoSinTramo[]): Promise<M
             deleted_at: null,
             conductor_id: { in: [...new Set(disponibles.map((d) => d.conductor_id))] },
             OR: [...meses.values()],
-            vehiculos: { oculto: false, deleted_at: null },
+            vehiculos: { deleted_at: null },
           },
           select: {
             conductor_id: true, vehiculo_id: true, a_o: true, mes: true,
@@ -108,7 +108,7 @@ export async function vehiculosBonosSinTramo(dias: DiaBonoSinTramo[]): Promise<M
       : Promise.resolve([]),
     placas.length || ids.length
       ? prisma.vehiculos.findMany({
-          where: { deleted_at: null, oculto: false, OR: [{ placa: { in: placas } }, { id: { in: ids } }] },
+          where: { deleted_at: null, OR: [{ placa: { in: placas } }, { id: { in: ids } }] },
           select: { id: true, placa: true },
         })
       : Promise.resolve([]),

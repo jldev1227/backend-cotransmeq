@@ -28,6 +28,7 @@ export const createVehiculoSchema = z.object({
   tercero_propietario_id: z.string().uuid().nullable().optional(),
   kilometraje: z.number().int().min(0).optional(),
   estado: EstadoVehiculoEnum.optional(),
+  mostrar_auditoria: z.boolean().optional(),
   fecha_matricula: z.string().optional(),
   conductor_id: z.string().uuid().optional()
 })

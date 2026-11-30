@@ -9,17 +9,10 @@ export type EntidadesOcultas = {
 const normalizarPlaca = (placa: string) => placa.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 export async function cargarEntidadesOcultas(): Promise<EntidadesOcultas> {
-  const [conductores, vehiculos] = await Promise.all([
-    prisma.conductores.findMany({
-      where: { oculto: true },
-      select: { id: true, nombre: true, apellido: true, numero_identificacion: true },
-    }),
-    prisma.vehiculos.findMany({
-      where: { oculto: true },
-      select: { id: true, placa: true },
-    }),
-  ])
-  return { conductores, vehiculos }
+  // Conductores y vehículos ya no usan oculto: el modo PESV filtra sus
+  // relaciones en cada petición. Se conserva el helper vacío para módulos
+  // operativos que aún dependen de esta interfaz por compatibilidad.
+  return { conductores: [], vehiculos: [] }
 }
 
 function inUuidValues(columna: Prisma.Sql, valores: string[]): Prisma.Sql {

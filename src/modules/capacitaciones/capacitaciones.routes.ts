@@ -43,7 +43,7 @@ async function equipo(r: FastifyRequest): Promise<cap.CapPersona> {
 async function conductor(r: FastifyRequest): Promise<cap.CapPersona> {
   const id = (r as any).conductorPortal?.id as string
   const c = await prisma.conductores.findFirst({
-    where: { id, estado: 'activo', oculto: false, deleted_at: null }, select: { nombre: true, apellido: true }
+    where: { id, estado: 'activo', deleted_at: null }, select: { nombre: true, apellido: true }
   })
   if (!c) throw new cap.CapError('El conductor no está activo.', 401)
   return { tipo: 'conductor', id, nombre: (c.nombre + ' ' + c.apellido).trim() }

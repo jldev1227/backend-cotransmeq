@@ -270,11 +270,10 @@ conectado.
 | `servicio:numero-planilla-actualizado` | S→C | todos | `EVENTOS_SERVICIO` | `{ id, servicio }` |
 | `servicio:eliminado` | S→C | todos | `EVENTOS_SERVICIO` | Solo `{ id }` |
 | `vehiculo-creado`, `vehiculo-actualizado` / `vehiculo-eliminado` | S→C | todos | `EVENTOS_VEHICULO` | Entidad / `{ id }` |
-| `vehiculo:oculto`, `vehiculos:actualizacion-masiva` | S→C | todos | `vehiculos.controller.ts` | `{ id, oculto }` / `{ accion, count }` |
+| `pesv:clasificacion-actualizada` | S→C | todos | `vehiculos.controller.ts`, `conductores.controller.ts` | `{ tipo: 'vehiculo' \| 'conductor', id }`; clientes con modo auditoría recargan sus datos |
 | `cliente:created`, `cliente:updated` / `cliente:deleted` | S→C | todos | `EVENTOS_CLIENTE` | Entidad / `{ id }` |
 | `cliente:oculto`, `clientes:actualizacion-masiva` | S→C | todos | `clientes.controller.ts` | Ídem |
 | `conductor:foto-actualizada` | S→C | todos | `conductores.controller.ts` | `{ conductorId, fotoUrl, fotoUrlFirmada }` |
-| `conductor:oculto`, `conductores:actualizacion-masiva` | S→C | todos | `conductores.controller.ts` | `{ id, oculto }` / `{ accion, count }` |
 
 Ningún `servicio:*` lleva la fila entera del conductor: cada operación lo trae
 con un `select` de campos de ficha (los cambios de estado, la cancelación y la

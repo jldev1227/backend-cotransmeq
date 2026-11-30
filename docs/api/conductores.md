@@ -23,11 +23,14 @@ Lo que normaliza el módulo antes de escribir:
   → `O_POSITIVO`; Prisma guarda `O+`). Un valor desconocido no se descarta: responde
   400 con la lista de valores permitidos (error con código `ENUM_CONDUCTOR_INVALIDO`).
 
-Un conductor sale de las listas de dos maneras: **ocultar** (`oculto = true`: fuera
-de las tablas, pero elegible en `select-list` y con `?incluir_ocultos=true`) o la
-**papelera** (`deleted_at` y `estado = 'retirado'`; restaurar lo deja `activo`).
-Aparte está el **borrado permanente**, el único borrado físico legítimo del módulo,
-solo para administradores y con comprobación de datos históricos.
+`mostrar_auditoria` es una marca booleana de inclusión en PESV (por defecto `false`).
+Solo Administración, Operaciones o un usuario con rol administrador pueden cambiarla
+desde la columna «Mostrar auditoría». Cada usuario puede activar o desactivar en su
+perfil el modo auditoría; al activarlo, se filtran los conductores y los registros
+relacionados con conductores o vehículos clasificados. La migración elimina la columna
+anterior `oculto` y deja las fichas sin clasificar. La papelera
+(`deleted_at` y `estado = 'retirado'`) sigue siendo reversible. Aparte está el
+**borrado permanente**, solo para administradores y con comprobación de datos.
 
 La foto se guarda en S3 y su key en `conductores.foto_url`. Las lecturas firman la
 URL (1 hora), pero buscan primero un `documento` con `categoria = 'FOTO_PERFIL'` y
@@ -40,7 +43,7 @@ URL (1 hora), pero buscan primero un `documento` con `categoria = 'FOTO_PERFIL'`
 | Todas | `sesión` (hook `onRequest` del plugin; `POST …/foto` lo declara además en la ruta, así que corre dos veces) |
 | `GET` | sin permiso de módulo, a propósito: exigir `read` dejaría fuera a quien tiene `limited` (comentario en `conductores.routes.ts`) |
 | `POST`, `PUT`, `PATCH`, `DELETE` | `conductores:full` (`preHandler` en `puedeEscribir`) |
-| `GET /api/conductores/ocultos`, `GET /api/conductores/papelera`, `PATCH /api/conductores/:id/ocultar`, `PATCH /api/conductores/:id/restaurar`, `POST /api/conductores/masivo` | además, el controlador exige `role === 'admin'` o área `operaciones` o `talento_humano`; si no, 403 `{ success: false, message }` |
+| `GET /api/conductores/papelera`, `PATCH /api/conductores/:id/restaurar`, `POST /api/conductores/masivo` | además, las acciones de papelera exigen admin u Operaciones/Talento Humano; si no, 403 `{ success: false, message }` |
 | `GET /api/conductores/:id/relaciones`, `DELETE /api/conductores/:id/permanente` | además, el controlador exige `role === 'admin'`; si no, 403 |
 
 `conductores` es `general: true`: cualquier usuario autenticado tiene `full`, y
@@ -53,16 +56,14 @@ quedan abiertos a todo el equipo; las demás escrituras miran además el rol o e
 
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
-| GET | `/api/conductores` | sesión | Lista paginada, sin ocultos ni eliminados, con foto firmada |
+| GET | `/api/conductores` | sesión | Lista paginada, sin eliminados; aplica el modo auditoría por usuario |
 | GET | `/api/conductores/select-list` | sesión | Lista liviana para selectores |
-| GET | `/api/conductores/ocultos` | sesión + admin/operaciones/talento_humano | Conductores ocultos |
 | GET | `/api/conductores/papelera` | sesión + admin/operaciones/talento_humano | Papelera |
 | GET | `/api/conductores/:id` | sesión | Ficha completa |
 | GET | `/api/conductores/:id/relaciones` | sesión + admin | Qué datos tiene antes de un borrado permanente |
 | POST | `/api/conductores` | `conductores:full` | Crea un conductor |
 | PUT | `/api/conductores/:id` | `conductores:full` | Edita la ficha |
 | PATCH | `/api/conductores/:id/estado` | `conductores:full` | Cambia solo el estado |
-| PATCH | `/api/conductores/:id/ocultar` | `conductores:full` + admin/operaciones/talento_humano | Oculta o vuelve a mostrar |
 | DELETE | `/api/conductores/:id` | `conductores:full` | Lo manda a la papelera (`retirado`) |
 | PATCH | `/api/conductores/:id/restaurar` | `conductores:full` + admin/operaciones/talento_humano | Lo saca de la papelera como `activo` |
 | DELETE | `/api/conductores/:id/permanente` | `conductores:full` + admin | Borrado físico |
@@ -90,7 +91,7 @@ Las respuestas que devuelven «la fila completa» del conductor la devuelven sin
 | `estado` | string | — | Se normaliza como en la escritura (`ACTIVO` vale) |
 | `sede_trabajo` | string | — | Se normaliza (`Yopal` vale) |
 | `orden` | `asc` \| `desc` | `asc` | Alfabético por nombre y apellido |
-| `incluir_ocultos` | `'true'` \| ausente | ausente | Con `'true'` trae también los ocultos |
+| `mostrar_auditoria` | `'true'` \| `'false'` \| ausente | ausente | Filtro explícito de clasificación PESV; el modo auditoría aplica `'true'` automáticamente |
 
 **Respuesta 200**
 
@@ -101,7 +102,7 @@ Las respuestas que devuelven «la fila completa» del conductor la devuelven sin
               "direccion": "…", "cargo": "CONDUCTOR", "fecha_ingreso": "…", "salario_base": "…", "estado": "activo",
               "eps": "…", "fondo_pension": "…", "arl": "…", "tipo_contrato": "…", "categoria_licencia": "C2",
               "vencimiento_licencia": "…", "sede_trabajo": "YOPAL", "tipo_sangre": "O_POSITIVO",
-              "created_at": "…", "updated_at": "…", "foto_signed_url": "https://…" } ],
+              "created_at": "…", "updated_at": "…", "mostrar_auditoria": false, "foto_signed_url": "https://…" } ],
   "pagination": { "page": 1, "limit": 50, "total": 120, "totalPages": 3 } }
 ```
 
@@ -111,21 +112,18 @@ existen; 500 `Error al obtener conductores`.
 ### `GET /api/conductores/select-list`
 
 Para `<select>`: sin eliminados ni conductores en `inactivo`, `retirado` o
-`suspendido`; incluye ocultos; orden A-Z por nombre y apellido. Sin fotos ni joins.
+`suspendido`; el modo auditoría limita los conductores seleccionados para PESV. Orden A-Z por nombre y apellido. Sin fotos ni joins.
 
-**Respuesta 200** — `{ success, data: [{ id, nombre, apellido, numero_identificacion, estado, oculto }], count }`.
+**Respuesta 200** — `{ success, data: [{ id, nombre, apellido, numero_identificacion, estado }], count }`.
 
-### `GET /api/conductores/ocultos`, `GET /api/conductores/papelera`
+### `GET /api/conductores/papelera`
+
+Lista conductores con `deleted_at` y `estado = 'retirado'`. Orden por nombre; cada
+fila incluye sus datos resumidos y `deleted_at`.
 
 **Query**: `page` (1), `limit` (50), `search` (nombre, apellido o identificación).
 
 **Respuesta 200** — `{ success, data, pagination: { page, limit, total, totalPages } }`.
-Cada elemento: `id, nombre, apellido, numero_identificacion, email, telefono,
-estado, sede_trabajo, cargo, salario_base, created_at, updated_at`, más `oculto`
-(en `ocultos`) o `deleted_at` (en `papelera`). Orden por nombre. `ocultos` no
-filtra `deleted_at`: incluye ocultos que están en la papelera.
-
-**Errores**: 403 si no es admin ni de operaciones o talento humano; 500.
 
 ### `GET /api/conductores/:id`
 
@@ -206,8 +204,8 @@ demás se ignora y un campo ausente no se toca:
 `categoria_licencia`, `foto_url`, `tipo_contrato`, `vencimiento_licencia`,
 `estado`, `sede_trabajo`, `tipo_sangre`.
 
-`password`, `permisos` y `oculto` quedan fuera a propósito porque son campos
-sensibles; `oculto` tiene su propia ruta con control de área (`PATCH …/ocultar`).
+`password` y `permisos` quedan fuera a propósito porque son campos sensibles.
+`mostrar_auditoria` solo puede cambiarlo un usuario de Administración u Operaciones.
 
 - Fechas: `''` o una fecha ilegible se guardan como `null`; `YYYY-MM-DD` se guarda a
   las 12:00 (hora del servidor).
@@ -227,16 +225,6 @@ sensibles; `oculto` tiene su propia ruta con control de área (`PATCH …/oculta
 **Respuesta 200** — `{ success, data, message }` con la fila completa.
 
 **Errores**: 400 `El campo estado es requerido` o enum desconocido; 404; 500.
-
-### `PATCH /api/conductores/:id/ocultar`
-
-**Body**: `oculto` (boolean). No se valida: si falta, Prisma no cambia nada y la
-respuesta dice «Conductor visible nuevamente».
-
-**Respuesta 200** — `{ success, message, data: { id, nombre, apellido, oculto } }`.
-
-**Errores**: 403; un id inexistente responde 500
-`Error al cambiar estado de visibilidad`.
 
 ### `DELETE /api/conductores/:id`
 
@@ -294,7 +282,7 @@ de `documento` (hoja de vida) no tienen FK y quedan con el `conductor_id` huérf
 | Campo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `ids` | string[] | sí | Vacío o ausente → 400 |
-| `accion` | string | sí | `ocultar`, `mostrar`, `eliminar` (papelera y `retirado`), `restaurar` (`activo`); otra → 400 |
+| `accion` | string | sí | `eliminar` (papelera y `retirado`) o `restaurar` (`activo`); otra → 400 |
 
 **Respuesta 200** — `{ success, message: "N conductores …", data: { count } }`.
 
@@ -318,7 +306,7 @@ Responde `{ success, data: { message }, message }`.
 ## Efectos
 
 - **Socket.IO** (a todos los conectados, ver [tiempo real](../tiempo-real.md)):
-  `conductor:oculto` (`{ id, oculto }`), `conductor:foto-actualizada`
+  `conductor:foto-actualizada`
   (`{ conductorId, fotoUrl, fotoUrlFirmada }`) y `conductores:actualizacion-masiva`
   (`{ accion, count }`). Crear, editar, cambiar estado, borrar y restaurar no emiten
   nada.
@@ -326,7 +314,7 @@ Responde `{ success, data: { message }, message }`.
   objeto anterior (ver [integraciones](../integraciones.md)).
 - **Registro de actividad**: hook global de [actividad](./actividad.md).
   `POST /api/conductores/masivo` queda con la frase «importó conductores», aunque la
-  ruta oculta, muestra, elimina o restaura.
+  ruta elimina o restaura conductores en lote.
 - **Avisos de licencia**: el cron `vencimientos-documentos-conductor` lee
   `vencimiento_licencia` de la ficha (ver
   [conductores-documentos](./conductores-documentos.md)).
@@ -336,7 +324,7 @@ Responde `{ success, data: { message }, message }`.
 - `PUT` escribe `ultimo_acceso` tal como llega del cliente.
 - `GET /api/conductores/:id` con un id inexistente responde 500: el servicio lanza
   `Conductor no encontrado` y el controlador esperaba `null`. Lo mismo en
-  `PATCH …/restaurar`, `PATCH …/ocultar` y `DELETE …/permanente`, cuyos `catch` no
+  `PATCH …/restaurar` y `DELETE …/permanente`, cuyos `catch` no
   distinguen el 404.
 - `PUT` con `fecha_terminacion` no vacía responde 500: la columna es texto y el
   servicio la convierte en `Date`.
@@ -356,11 +344,10 @@ Responde `{ success, data: { message }, message }`.
 - `GET /api/conductores` no tiene tope de `limit` y hace una consulta a `documento`
   y una firma de S3 por cada conductor de la página.
 - `POST …/foto` no valida el tipo ni el tamaño del archivo.
-- `GET …/ocultos` no filtra `deleted_at`.
 
 ## Diferencias con Transmeralda
 
-- `GET /api/conductores/papelera` y `GET /api/conductores/ocultos` incluyen
+- `GET /api/conductores/papelera` incluye
   `salario_base` en cada elemento en Cotransmeq; en Transmeralda no (es la única
   diferencia funcional del módulo entre los dos repos). El listado principal
   (`GET /api/conductores`) lo trae en los dos.

@@ -407,7 +407,7 @@ export const LiquidacionesTercerosDescuentosService = {
 
     // 1. Buscar vehículo por placa
     const vehiculo = await prisma.vehiculos.findFirst({
-      where: { placa: { contains: placa, mode: 'insensitive' }, deleted_at: null, oculto: false },
+      where: { placa: { contains: placa, mode: 'insensitive' }, deleted_at: null },
       select: { id: true, placa: true, propietario_nombre: true },
     });
 

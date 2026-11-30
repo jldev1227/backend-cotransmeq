@@ -181,6 +181,8 @@ refresca `sesiones.last_activity` y sobrescribe `sesiones.ip` con la cabecera
 |---|---|---|---|
 | `nombre` | string | no | Sin validación de largo: un string vacío se guarda |
 | `telefono` | string | no | |
+| `modo_auditoria_pesv` | boolean | no | Preferencia propia; cualquier usuario puede activarla o desactivarla. |
+| `modo_auditoria_pesv` | boolean | no | Preferencia propia; todos los usuarios autenticados pueden activarla o desactivarla. Al cambiarla se invalida la caché de sesión y la siguiente consulta aplica el filtro PESV. |
 
 **Respuesta 200**: `{ id, nombre, correo, telefono, role, area, cargo, permisos, permisos_rutas, ultimo_acceso }`.
 Pone `updated_at` a ahora. Un tipo que no sea string llega a Prisma y responde

@@ -5,6 +5,8 @@ import { env } from '../config/env'
 import { prisma } from '../config/prisma'
 import { sesionAppVigente } from '../modules/app-usuarios/app-usuarios.service'
 import { guardarSesionEnCache, leerSesionEnCache, type UsuarioDeSesion } from './cache-sesiones'
+import { activarContextoAuditoriaPesv } from '../lib/modo-auditoria-pesv'
+import { puedeClasificarPesv } from '../lib/permisos-auditoria-pesv'
 
 /**
  * Tipos de token que abren la API del equipo.
@@ -47,7 +49,7 @@ export async function usuarioDeSesion(tokenHash: string): Promise<UsuarioDeSesio
     select: {
       id: true,
       usuario: {
-        select: { id: true, role: true, area: true, permisos: true, permisos_rutas: true, nombre: true, correo: true, activo: true }
+        select: { id: true, role: true, area: true, permisos: true, permisos_rutas: true, nombre: true, correo: true, activo: true, modo_auditoria_pesv: true }
       }
     }
   })
@@ -61,7 +63,8 @@ export async function usuarioDeSesion(tokenHash: string): Promise<UsuarioDeSesio
           permisos: (u.permisos as Record<string, unknown> | null) ?? {},
           permisos_rutas: (u.permisos_rutas as Record<string, unknown> | null) ?? null,
           nombre: u.nombre ?? null,
-          correo: u.correo ?? null
+          correo: u.correo ?? null,
+          modo_auditoria_pesv: u.modo_auditoria_pesv === true
         }
       : null
   guardarSesionEnCache(tokenHash, usuario)
@@ -102,6 +105,16 @@ export async function authMiddleware(request: FastifyRequest, reply: FastifyRepl
       .send({ error: 'Sesión cerrada', message: 'Tu sesión se cerró o venció. Inicia sesión de nuevo.' })
   }
 
+  const esGestorPesv = puedeClasificarPesv(usuario)
+  const url = request.url.split('?')[0]
+  const query = new URLSearchParams(request.url.split('?')[1] ?? '')
+  const esSelectorPesv = request.method === 'GET'
+    && esGestorPesv
+    && query.get('selector_pesv') === '1'
+    && /(?:^|\/)(?:conductores|vehiculos)(?:\/|$)/.test(url)
+
+  activarContextoAuditoriaPesv(usuario.modo_auditoria_pesv && !esSelectorPesv)
+
   ;(request as any).user = {
     ...payload,
     id: usuario.id,
@@ -111,7 +124,8 @@ export async function authMiddleware(request: FastifyRequest, reply: FastifyRepl
     permisos: usuario.permisos,
     permisos_rutas: usuario.permisos_rutas,
     nombre: usuario.nombre ?? payload.nombre,
-    correo: usuario.correo ?? payload.correo
+    correo: usuario.correo ?? payload.correo,
+    modo_auditoria_pesv: usuario.modo_auditoria_pesv
   }
 
   /// Las sesiones de la app móvil además dependen de su enlace, que se revoca

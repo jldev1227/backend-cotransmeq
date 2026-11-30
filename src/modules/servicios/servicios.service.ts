@@ -27,8 +27,6 @@ const CONDUCTOR_DE_SERVICIO = {
 /** Un servicio solo es visible si no está relacionado con fichas ocultas. */
 function filtrosServicioVisible() {
   return [
-    { OR: [{ conductor_id: null }, { conductores: { is: { oculto: false } } }] },
-    { OR: [{ vehiculo_id: null }, { vehiculos: { is: { oculto: false } } }] },
   ]
 }
 
@@ -1382,7 +1380,6 @@ export const ServiciosService = {
   async obtenerConductores(search?: string) {
     const where: any = {
       deleted_at: null,
-      oculto: false,
     }
 
     if (search && search.trim()) {
@@ -1403,7 +1400,6 @@ export const ServiciosService = {
         numero_identificacion: true,
         telefono: true,
         estado: true,
-        oculto: true
       },
       orderBy: [
         { nombre: 'asc' },
@@ -1417,7 +1413,6 @@ export const ServiciosService = {
   async obtenerVehiculos(search?: string) {
     const where: any = {
       deleted_at: null,
-      oculto: false,
     }
 
     if (search && search.trim()) {
@@ -1436,7 +1431,6 @@ export const ServiciosService = {
         marca: true,
         modelo: true,
         estado: true,
-        oculto: true
       },
       orderBy: {
         placa: 'asc'
@@ -1464,7 +1458,6 @@ export const ServiciosService = {
         id: true,
         nombre: true,
         nit: true,
-        oculto: true
       },
       orderBy: {
         nombre: 'asc'

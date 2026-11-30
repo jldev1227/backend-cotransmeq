@@ -152,8 +152,9 @@ El rango es el mes en UTC, sin paginar, ordenado por el campo de fecha.
 
 **Query**: `search` opcional (conductores: nombre, apellido o teléfono;
 vehículos: placa, marca o modelo; clientes: nombre o NIT). Devuelven
-`{ success, data }` con los no eliminados, ocultos incluidos (cada fila trae
-`oculto`): un selector sí puede elegir un recurso oculto.
+`{ success, data }` con los recursos no eliminados. Ya no existe la marca
+`oculto` para conductores o vehículos; con modo auditoría activo, sus catálogos
+y relaciones se limitan a los clasificados para PESV.
 
 ### Rastreo GPS consentido
 

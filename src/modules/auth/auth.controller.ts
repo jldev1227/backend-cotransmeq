@@ -6,6 +6,8 @@ import { SesionesService } from '../sesiones/sesiones.service'
 import argon2 from 'argon2'
 import bcrypt from 'bcrypt'
 import { prisma } from '../../config/prisma'
+import { olvidarSesionesEnCache } from '../../middlewares/cache-sesiones'
+import { activarContextoAuditoriaPesv } from '../../lib/modo-auditoria-pesv'
 import { uploadToS3, deleteFromS3, getS3SignedUrl } from '../../config/aws'
 import { getAccessibleModules, normalizarRutasOverride, type Area } from '../../config/permissions'
 import { crearLimitador, ipCliente, MINUTO, responderLimite } from '../../utils/limitador'
@@ -101,6 +103,7 @@ export const AuthController = {
         /// mostrarlo tal cual) y el resultado ya resuelto por el mismo código
         /// que decide los 403, para que el sidebar no tenga que reimplementarlo.
         permisos_rutas: fullUser.permisos_rutas ?? null,
+        modo_auditoria_pesv: fullUser.modo_auditoria_pesv === true,
         modulos_accesibles: getAccessibleModules(
           (fullUser.area || []) as Area[],
           normalizarRutasOverride(fullUser.permisos_rutas),
@@ -168,12 +171,16 @@ export const AuthController = {
       return reply.status(401).send({ error: 'No autenticado' })
     }
 
-    const { telefono, nombre } = request.body as { telefono?: string; nombre?: string }
+    const { telefono, nombre, modo_auditoria_pesv } = request.body as { telefono?: string; nombre?: string; modo_auditoria_pesv?: boolean }
+    if (modo_auditoria_pesv !== undefined && typeof modo_auditoria_pesv !== 'boolean') {
+      return reply.status(400).send({ error: 'modo_auditoria_pesv debe ser booleano' })
+    }
 
     try {
       const updateData: any = { updated_at: new Date() }
       if (telefono !== undefined) updateData.telefono = telefono
       if (nombre !== undefined) updateData.nombre = nombre
+      if (modo_auditoria_pesv !== undefined) updateData.modo_auditoria_pesv = modo_auditoria_pesv
 
       const updated = await prisma.usuarios.update({
         where: { id: user.id },
@@ -188,10 +195,15 @@ export const AuthController = {
           cargo: true,
           permisos: true,
           permisos_rutas: true,
-          ultimo_acceso: true
+          ultimo_acceso: true,
+          modo_auditoria_pesv: true
         }
       })
 
+      if (modo_auditoria_pesv !== undefined) {
+        olvidarSesionesEnCache()
+        activarContextoAuditoriaPesv(modo_auditoria_pesv)
+      }
       reply.send(updated)
     } catch (error) {
       console.error('Error actualizando perfil:', error)

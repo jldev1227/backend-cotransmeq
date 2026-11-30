@@ -7,6 +7,8 @@ import staticFiles from '@fastify/static'
 import * as path from 'path'
 import { env } from './config/env'
 import { prisma } from './config/prisma'
+import { conContextoAuditoriaPesv } from './lib/modo-auditoria-pesv'
+import { aplicarPoliticaAuditoriaPesv } from './lib/politica-auditoria-pesv'
 import { logger } from './utils/logger'
 import { instalarSentry } from './lib/sentry'
 import { sinCredenciales } from './lib/sin-credenciales'
@@ -96,6 +98,10 @@ import { analiticaIndividualRoutes } from './modules/analitica-individual/analit
 export function buildApp() {
     const app = fastify({ logger: logger as any })
 
+    /// El filtro PESV vive por petición autenticada; separar el contexto evita
+    /// que el modo de un usuario se filtre a las peticiones concurrentes.
+    aplicarPoliticaAuditoriaPesv()
+
     // Rastreo de errores opcional (solo con SENTRY_DSN). Antes de cualquier
     // ruta: sus hooks solo alcanzan a lo que se registra después.
     instalarSentry(app)
@@ -165,8 +171,11 @@ export function buildApp() {
     app.get('/', async () => ({ status: 'ok' }))
 
     // attach prisma to request
-    app.addHook('onRequest', async (request, reply) => {
-        (request as any).prisma = prisma
+    app.addHook('onRequest', (request, reply, done) => {
+        conContextoAuditoriaPesv(false, () => {
+            (request as any).prisma = prisma
+            done()
+        })
     })
 
     // Ninguna respuesta JSON lleva un `password`, venga de donde venga: red de

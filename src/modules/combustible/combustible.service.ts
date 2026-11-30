@@ -334,7 +334,7 @@ export const CombustibleService = {
     const [vehiculos, conductores] = await Promise.all([
       prisma.vehiculos.findMany({
         where: { deleted_at: null },
-        select: { id: true, placa: true, marca: true, linea: true, modelo: true, combustible: true, kilometraje: true, oculto: true },
+        select: { id: true, placa: true, marca: true, linea: true, modelo: true, combustible: true, kilometraje: true },
         orderBy: { placa: 'asc' },
       }),
       prisma.conductores.findMany({

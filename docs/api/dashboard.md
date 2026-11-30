@@ -31,7 +31,7 @@ rango de días en hora de Colombia (UTC-5 fijo, `periodo.ts`).
 El módulo guarda además la **seguridad social por defecto** de la empresa (EPS,
 fondo de pensión y ARL) en `configuracion_empresa` con la clave
 `seguridad_social_defecto`, y la puede aplicar a los conductores **vinculados**
-que no la tienen. «Vinculado» es un conductor no borrado ni oculto, con tipo de
+que no la tienen. «Vinculado» es un conductor no borrado, con tipo de
 contrato y fecha de ingreso, y que no esté `inactivo`, `retirado` ni
 `desvinculado`.
 

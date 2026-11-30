@@ -125,7 +125,7 @@ export async function listarAudiencia(periodo?: string): Promise<{ periodo: Peri
         ? { periodo_start: rango.inicio, periodo_end: rango.fin }
         : { periodo_start: { lte: rango.fin }, periodo_end: { gte: rango.inicio } }),
       conductores: {
-        is: { deleted_at: null, oculto: false, email: { not: null } }
+        is: { deleted_at: null, email: { not: null } }
       }
     },
     distinct: ['conductor_id'],

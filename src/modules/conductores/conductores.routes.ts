@@ -19,20 +19,14 @@ export async function conductoresRoutes(app: FastifyInstance) {
    * siempre (ver `permissions.middleware.ts`).
    */
   const puedeEscribir = { preHandler: requirePermission('conductores', 'full') }
-
-
-  // GET /api/conductores/ocultos - Obtener conductores ocultos (solo admin)
-  // IMPORTANTE: Esta ruta debe ir ANTES de /conductores/:id
-  app.get('/conductores/ocultos', ConductoresController.obtenerOcultos)
-
   // GET /api/conductores/papelera - Obtener conductores en la papelera (solo admin)
   app.get('/conductores/papelera', ConductoresController.obtenerPapelera)
 
-  // POST /api/conductores/masivo - Operaciones masivas (ocultar, eliminar, restaurar)
+  // POST /api/conductores/masivo - Operaciones masivas (eliminar y restaurar)
   app.post('/conductores/masivo', puedeEscribir, ConductoresController.operacionesMasivas)
 
   // GET /api/conductores/select-list - Listado liviano para <select>
-  // Solo activos (ocultos incluidos), sin fotos (optimizado para formularios
+  // Registros vigentes, sin fotos (optimizado para formularios
   // donde solo se necesita id + nombre + identificación).
   // IMPORTANTE: esta ruta debe ir ANTES de /:id.
   app.get('/conductores/select-list', ConductoresController.listarParaSelect)
@@ -51,10 +45,6 @@ export async function conductoresRoutes(app: FastifyInstance) {
 
   // PATCH /api/conductores/:id/estado - Actualizar solo el estado
   app.patch('/conductores/:id/estado', puedeEscribir, ConductoresController.actualizarEstado)
-
-  // PATCH /api/conductores/:id/ocultar - Ocultar/mostrar conductor (solo admin)
-  app.patch('/conductores/:id/ocultar', puedeEscribir, ConductoresController.cambiarEstadoOculto)
-
   // PATCH /api/conductores/:id/restaurar - Restaurar conductor de la papelera
   app.patch('/conductores/:id/restaurar', puedeEscribir, ConductoresController.restaurar)
 

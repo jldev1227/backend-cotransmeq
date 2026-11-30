@@ -201,7 +201,6 @@ function datosNuevaEmpresa(empresa: any, now: Date) {
     paga_recargos: empresa.paga_recargos ?? false,
     tipo: empresa.tipo || 'EMPRESA',
     correo: empresa.correo,
-    oculto: false,
     createdAt: now,
     updatedAt: now
   }
@@ -914,8 +913,7 @@ export const RecargosImportarTransmeraldaService = {
             kilometraje: vehiculoTM.kilometraje || 0,
             fecha_matricula: vehiculoTM.fecha_matricula,
             estado: 'disponible',
-            oculto: false,
-            created_at: now,
+                    created_at: now,
             updated_at: now
           } as any
         })
@@ -1337,8 +1335,7 @@ export const RecargosImportarTransmeraldaService = {
               kilometraje: vehiculoTM.kilometraje || 0,
               fecha_matricula: vehiculoTM.fecha_matricula,
               estado: 'disponible',
-              oculto: false,
-              created_at: now,
+                        created_at: now,
               updated_at: now
             } as any,
             select: { id: true }

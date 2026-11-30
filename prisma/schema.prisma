@@ -333,8 +333,9 @@ model conductores {
   tipo_sangre                            tipo_sangre_enum?
   creado_por_id                          String?                                  @db.Uuid
   actualizado_por_id                     String?                                  @db.Uuid
-  oculto                                 Boolean                                  @default(false)
   nomina                                 Boolean                                  @default(false)
+  /// Se incluye en los datos visibles cuando el usuario activa el modo auditoría PESV.
+  mostrar_auditoria Boolean @default(false)
   deleted_at                             DateTime?                                @db.Timestamptz(6)
   anticipos                              anticipos[]
   dispositivos_push                     conductor_push_device[]
@@ -1621,6 +1622,7 @@ model usuarios {
   form_assignment_targets_dirigidos                                           form_assignment_target[]                     @relation("form_assignment_target_usuario")
   form_submissions_diligenciadas                                              form_submission[]                            @relation("form_submission_usuario")
 
+  modo_auditoria_pesv                                                         Boolean                                          @default(false)
   permisos_rutas                                   Json?
   acciones_estado_registrado                       acciones_correctivas_preventivas[]               @relation("acciones_estado_registrado")
   aprobaciones_accion                              aprobaciones_accion[]
@@ -1839,7 +1841,8 @@ model vehiculos {
   id                                        String                                    @id @db.Uuid
   estado                                    enum_vehiculos_estado                     @default(disponible)
   conductor_id                              String?                                   @db.Uuid
-  oculto                                    Boolean                                   @default(false)
+  /// Se incluye en los datos visibles cuando el usuario activa el modo auditoría PESV.
+  mostrar_auditoria Boolean @default(false)
   bonificaciones                            bonificaciones[]
   documento                                 documento[]
   liquidacion_vehiculo                      liquidacion_vehiculo[]

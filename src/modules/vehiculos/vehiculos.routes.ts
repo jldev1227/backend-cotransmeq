@@ -71,34 +71,6 @@ export async function vehiculosRoutes(app: FastifyInstance) {
       }
     }
   }, VehiculosController.getById)
-
-  // Listar vehículos ocultos (solo para administradores)
-  // IMPORTANTE: Esta ruta debe ir ANTES de /vehiculos/:id
-  app.get('/vehiculos/ocultos', {
-    schema: {
-      description: 'Obtener lista de vehículos ocultos (solo admin)',
-      tags: ['vehiculos'],
-      response: {
-        200: {
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            message: { type: 'string' },
-            data: { type: 'array' },
-            total: { type: 'number' }
-          }
-        },
-        403: {
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            message: { type: 'string' }
-          }
-        }
-      }
-    }
-  }, VehiculosController.obtenerOcultos)
-
   // Crear nuevo vehículo
   app.post('/vehiculos', {
     ...puedeEscribir,
@@ -227,53 +199,6 @@ export async function vehiculosRoutes(app: FastifyInstance) {
       }
     }
   }, VehiculosController.restore)
-
-  // Cambiar estado de ocultamiento de un vehículo (solo para administradores)
-  app.patch('/vehiculos/:id/ocultar', {
-    ...puedeEscribir,
-    schema: {
-      description: 'Ocultar o mostrar un vehículo (solo admin)',
-      tags: ['vehiculos'],
-      params: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', format: 'uuid' }
-        }
-      },
-      body: {
-        type: 'object',
-        required: ['oculto'],
-        properties: {
-          oculto: { type: 'boolean' }
-        }
-      },
-      response: {
-        200: {
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            message: { type: 'string' },
-            data: { type: 'object' }
-          }
-        },
-        403: {
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            message: { type: 'string' }
-          }
-        },
-        404: {
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            message: { type: 'string' }
-          }
-        }
-      }
-    }
-  }, VehiculosController.cambiarEstadoOculto)
-
   // Operaciones masivas para vehículos
   app.post('/vehiculos/masivo', {
     ...puedeEscribir,
@@ -285,7 +210,7 @@ export async function vehiculosRoutes(app: FastifyInstance) {
         required: ['ids', 'accion'],
         properties: {
           ids: { type: 'array', items: { type: 'string', format: 'uuid' } },
-          accion: { type: 'string', enum: ['ocultar', 'mostrar', 'eliminar', 'restaurar'] }
+          accion: { type: 'string', enum: ['eliminar', 'restaurar'] }
         }
       }
     }

@@ -32,6 +32,7 @@ const USUARIO_SELECT = {
   firma_url: true,
   permisos: true,
   permisos_rutas: true,
+  modo_auditoria_pesv: true,
   es_invitado: true,
   ultimo_acceso: true,
   created_at: true,

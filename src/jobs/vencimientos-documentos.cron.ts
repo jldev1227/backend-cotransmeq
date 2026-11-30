@@ -65,7 +65,7 @@ export async function avisarVencimientosDocumentos(): Promise<{ documentos: numb
     )
     SELECT u.vehiculo_id, ve.placa, u.categoria, u.vence,
            (u.vence - (now() AT TIME ZONE 'America/Bogota')::date)::int AS dias
-    FROM ultimo u JOIN vehiculos ve ON ve.id = u.vehiculo_id AND ve.deleted_at IS NULL AND ve.oculto = false
+    FROM ultimo u JOIN vehiculos ve ON ve.id = u.vehiculo_id AND ve.deleted_at IS NULL
     WHERE u.vence <= (now() AT TIME ZONE 'America/Bogota')::date + ${UMBRALES[0]}::int
       AND u.vence >= (now() AT TIME ZONE 'America/Bogota')::date - ${DIAS_AVISO_VENCIDO}::int`)
 

@@ -84,7 +84,7 @@ const SELECT_PLAN = {
   activo: true,
   observaciones: true,
   created_at: true,
-  vehiculo: { select: { id: true, placa: true, marca: true, linea: true, kilometraje: true, oculto: true } },
+  vehiculo: { select: { id: true, placa: true, marca: true, linea: true, kilometraje: true } },
 } satisfies Prisma.vehicle_maintenance_planSelect
 
 type FilaPlan = Prisma.vehicle_maintenance_planGetPayload<{ select: typeof SELECT_PLAN }>
@@ -140,7 +140,7 @@ async function ordenesAbiertasDe(planIds: string[]) {
 async function planesEvaluados(where: Prisma.vehicle_maintenance_planWhereInput = {}) {
   const hoy = hoyColombia()
   const filas = await prisma.vehicle_maintenance_plan.findMany({
-    where: { deleted_at: null, vehiculo: { deleted_at: null, oculto: false }, ...where },
+    where: { deleted_at: null, vehiculo: { deleted_at: null }, ...where },
     select: SELECT_PLAN,
   })
   const abiertas = await ordenesAbiertasDe(filas.map((f) => f.id))
@@ -301,7 +301,7 @@ export const MantenimientoService = {
   /** Catálogo, umbrales y vehículos elegibles para los formularios. */
   async opciones() {
     const vehiculos = await prisma.vehiculos.findMany({
-      where: { deleted_at: null, oculto: false },
+      where: { deleted_at: null },
       select: { id: true, placa: true, marca: true, linea: true, kilometraje: true, estado: true },
       orderBy: { placa: 'asc' },
     })
