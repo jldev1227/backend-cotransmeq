@@ -200,8 +200,7 @@ actualicen. Cada módulo los lista en «Efectos»; el catálogo completo está e
 | [evaluaciones](./evaluaciones.md) | Evaluaciones |
 | [inducciones](./inducciones.md) | Inducciones y registro de visitantes |
 | [acciones-correctivas](./acciones-correctivas.md) | Acciones correctivas y preventivas |
-| [plan-trabajo](./plan-trabajo.md) | Plan anual HSEQ/PESV, responsables, ocurrencias, evidencias e indicadores |
-| [hseq](./hseq.md) | Perfil, catálogo, evidencias privadas, indicadores y cronograma HSEQ/PESV |
+| [hseq](./hseq.md) | Centro de evidencias HSEQ/PESV: requisitos, evidencias, asignaciones, indicadores y análisis normativo |
 | [salidas-nc](./salidas-nc.md) | Salidas no conformes |
 | [incidentes](./incidentes.md) | Accidentes e incidentes |
 

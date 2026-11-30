@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-920 rutas en 69 módulos, más `GET /` (salud) y las que
+902 rutas en 68 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -23,7 +23,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`certificados-tributarios`](./certificados-tributarios.md) | 22 |
 | [`clientes`](./clientes.md) | 15 |
 | [`combustible`](./combustible.md) | 11 |
-| [`conductor-portal`](./conductor-portal.md) | 51 |
+| [`conductor-portal`](./conductor-portal.md) | 47 |
 | [`conductores`](./conductores.md) | 16 |
 | [`conductores-documentos`](./conductores-documentos.md) | 6 |
 | [`contabilidad`](./contabilidad.md) | 2 |
@@ -37,7 +37,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`facturacion-liquidaciones`](./facturacion-liquidaciones.md) | 12 |
 | [`formularios-dinamicos`](./formularios-dinamicos.md) | 73 |
 | [`formularios-sarlaft`](./formularios-sarlaft.md) | 13 |
-| [`hseq`](./hseq.md) | 19 |
+| [`hseq`](./hseq.md) | 27 |
 | [`incidentes`](./incidentes.md) | 17 |
 | [`inducciones`](./inducciones.md) | 8 |
 | [`invitaciones`](./invitaciones.md) | 5 |
@@ -64,7 +64,6 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`notificaciones`](./notificaciones.md) | 8 |
 | [`operadoras`](./operadoras.md) | 4 |
 | [`pdf`](./pdf.md) | 1 |
-| [`plan-trabajo`](./plan-trabajo.md) | 22 |
 | [`primas`](./primas.md) | 8 |
 | [`recargos`](./recargos.md) | 34 |
 | [`recorridos-canvas`](./recorridos-canvas.md) | 11 |
@@ -317,57 +316,53 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2476` |
-| POST | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2492` |
-| GET | `/api/conductor-portal/capacitaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2461` |
-| GET | `/api/conductor-portal/desprendibles` | `src/modules/conductor-portal/conductor-portal.routes.ts:399` |
-| GET | `/api/conductor-portal/desprendibles/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:793` |
-| GET | `/api/conductor-portal/desprendibles/:id/datos` | `src/modules/conductor-portal/conductor-portal.routes.ts:550` |
-| POST | `/api/conductor-portal/desprendibles/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:953` |
-| GET | `/api/conductor-portal/desprendibles/:id/pdf` | `src/modules/conductor-portal/conductor-portal.routes.ts:598` |
-| GET | `/api/conductor-portal/dias-laborados/clientes` | `src/modules/conductor-portal/conductor-portal.routes.ts:1945` |
-| GET | `/api/conductor-portal/dias-laborados/corte` | `src/modules/conductor-portal/conductor-portal.routes.ts:1581` |
-| GET | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1593` |
-| POST | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1673` |
-| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha` | `src/modules/conductor-portal/conductor-portal.routes.ts:1798` |
-| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:1928` |
-| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id/complete` | `src/modules/conductor-portal/conductor-portal.routes.ts:1907` |
-| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/init` | `src/modules/conductor-portal/conductor-portal.routes.ts:1891` |
-| GET | `/api/conductor-portal/dias-laborados/vehiculos` | `src/modules/conductor-portal/conductor-portal.routes.ts:1960` |
-| DELETE | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:388` |
-| POST | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:357` |
-| GET | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2513` |
-| POST | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2529` |
+| GET | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2389` |
+| POST | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2405` |
+| GET | `/api/conductor-portal/capacitaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2374` |
+| GET | `/api/conductor-portal/desprendibles` | `src/modules/conductor-portal/conductor-portal.routes.ts:392` |
+| GET | `/api/conductor-portal/desprendibles/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:786` |
+| GET | `/api/conductor-portal/desprendibles/:id/datos` | `src/modules/conductor-portal/conductor-portal.routes.ts:543` |
+| POST | `/api/conductor-portal/desprendibles/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:946` |
+| GET | `/api/conductor-portal/desprendibles/:id/pdf` | `src/modules/conductor-portal/conductor-portal.routes.ts:591` |
+| GET | `/api/conductor-portal/dias-laborados/clientes` | `src/modules/conductor-portal/conductor-portal.routes.ts:1938` |
+| GET | `/api/conductor-portal/dias-laborados/corte` | `src/modules/conductor-portal/conductor-portal.routes.ts:1574` |
+| GET | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1586` |
+| POST | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1666` |
+| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha` | `src/modules/conductor-portal/conductor-portal.routes.ts:1791` |
+| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:1921` |
+| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id/complete` | `src/modules/conductor-portal/conductor-portal.routes.ts:1900` |
+| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/init` | `src/modules/conductor-portal/conductor-portal.routes.ts:1884` |
+| GET | `/api/conductor-portal/dias-laborados/vehiculos` | `src/modules/conductor-portal/conductor-portal.routes.ts:1953` |
+| DELETE | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:381` |
+| POST | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:350` |
+| GET | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2426` |
+| POST | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2442` |
 | GET | `/api/conductor-portal/extractos` | `src/modules/conductor-portal/extractos-portal.routes.ts:42` |
 | GET | `/api/conductor-portal/extractos/:id` | `src/modules/conductor-portal/extractos-portal.routes.ts:50` |
 | GET | `/api/conductor-portal/extractos/:id/pdf` | `src/modules/conductor-portal/extractos-portal.routes.ts:61` |
-| GET | `/api/conductor-portal/mis-actividades` | `src/modules/conductor-portal/conductor-portal.routes.ts:1983` |
-| POST | `/api/conductor-portal/mis-actividades/:id/completar` | `src/modules/conductor-portal/conductor-portal.routes.ts:1994` |
-| POST | `/api/conductor-portal/mis-actividades/:id/evidencias` | `src/modules/conductor-portal/conductor-portal.routes.ts:2015` |
-| GET | `/api/conductor-portal/mis-actividades/evidencias/:evidenciaId/url` | `src/modules/conductor-portal/conductor-portal.routes.ts:2043` |
-| GET | `/api/conductor-portal/notificaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2056` |
-| POST | `/api/conductor-portal/notificaciones/:id/leida` | `src/modules/conductor-portal/conductor-portal.routes.ts:2173` |
-| GET | `/api/conductor-portal/notificaciones/historial` | `src/modules/conductor-portal/conductor-portal.routes.ts:2093` |
-| GET | `/api/conductor-portal/prima/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:681` |
-| GET | `/api/conductor-portal/primas` | `src/modules/conductor-portal/conductor-portal.routes.ts:1148` |
-| GET | `/api/conductor-portal/primas/:id/enriquecida` | `src/modules/conductor-portal/conductor-portal.routes.ts:1344` |
-| GET | `/api/conductor-portal/primas/:id/firma` | `src/modules/conductor-portal/conductor-portal.routes.ts:1481` |
-| POST | `/api/conductor-portal/primas/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:1218` |
-| GET | `/api/conductor-portal/servicios` | `src/modules/conductor-portal/conductor-portal.routes.ts:2196` |
-| GET | `/api/conductor-portal/servicios/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2305` |
-| GET | `/api/conductor-portal/servicios/:id/ejecucion` | `src/modules/conductor-portal/conductor-portal.routes.ts:2658` |
-| POST | `/api/conductor-portal/servicios/:id/iniciar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2674` |
-| POST | `/api/conductor-portal/servicios/:id/liberar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2690` |
-| GET | `/api/conductor-portal/servicios/:id/rastreo` | `src/modules/conductor-portal/conductor-portal.routes.ts:2581` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2602` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/detener` | `src/modules/conductor-portal/conductor-portal.routes.ts:2638` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/puntos` | `src/modules/conductor-portal/conductor-portal.routes.ts:2618` |
-| POST | `/api/conductor-portal/servicios/:id/recomendaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2706` |
-| GET | `/api/conductor-portal/servicios/:id/via` | `src/modules/conductor-portal/conductor-portal.routes.ts:2416` |
-| POST | `/api/conductor-portal/solicitar-acceso` | `src/modules/conductor-portal/conductor-portal.routes.ts:206` |
+| GET | `/api/conductor-portal/notificaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:1969` |
+| POST | `/api/conductor-portal/notificaciones/:id/leida` | `src/modules/conductor-portal/conductor-portal.routes.ts:2086` |
+| GET | `/api/conductor-portal/notificaciones/historial` | `src/modules/conductor-portal/conductor-portal.routes.ts:2006` |
+| GET | `/api/conductor-portal/prima/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:674` |
+| GET | `/api/conductor-portal/primas` | `src/modules/conductor-portal/conductor-portal.routes.ts:1141` |
+| GET | `/api/conductor-portal/primas/:id/enriquecida` | `src/modules/conductor-portal/conductor-portal.routes.ts:1337` |
+| GET | `/api/conductor-portal/primas/:id/firma` | `src/modules/conductor-portal/conductor-portal.routes.ts:1474` |
+| POST | `/api/conductor-portal/primas/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:1211` |
+| GET | `/api/conductor-portal/servicios` | `src/modules/conductor-portal/conductor-portal.routes.ts:2109` |
+| GET | `/api/conductor-portal/servicios/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2218` |
+| GET | `/api/conductor-portal/servicios/:id/ejecucion` | `src/modules/conductor-portal/conductor-portal.routes.ts:2571` |
+| POST | `/api/conductor-portal/servicios/:id/iniciar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2587` |
+| POST | `/api/conductor-portal/servicios/:id/liberar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2603` |
+| GET | `/api/conductor-portal/servicios/:id/rastreo` | `src/modules/conductor-portal/conductor-portal.routes.ts:2494` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2515` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/detener` | `src/modules/conductor-portal/conductor-portal.routes.ts:2551` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/puntos` | `src/modules/conductor-portal/conductor-portal.routes.ts:2531` |
+| POST | `/api/conductor-portal/servicios/:id/recomendaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2619` |
+| GET | `/api/conductor-portal/servicios/:id/via` | `src/modules/conductor-portal/conductor-portal.routes.ts:2329` |
+| POST | `/api/conductor-portal/solicitar-acceso` | `src/modules/conductor-portal/conductor-portal.routes.ts:199` |
 | GET | `/api/conductor-portal/vehiculos/:vehiculoId/documentos/:documentoId/url` | `src/modules/conductor-portal/extractos-portal.routes.ts:82` |
 | GET | `/api/conductor-portal/vehiculos/documentos` | `src/modules/conductor-portal/extractos-portal.routes.ts:74` |
-| GET | `/api/conductor-portal/verificar-token` | `src/modules/conductor-portal/conductor-portal.routes.ts:287` |
+| GET | `/api/conductor-portal/verificar-token` | `src/modules/conductor-portal/conductor-portal.routes.ts:280` |
 
 ## conductores
 
@@ -543,21 +538,21 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/conductor-portal/formularios` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:267` |
-| GET | `/api/conductor-portal/formularios/:assignmentId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:278` |
-| DELETE | `/api/conductor-portal/formularios/attachments/:id` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:475` |
-| POST | `/api/conductor-portal/formularios/attachments/:id/complete` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:484` |
-| POST | `/api/conductor-portal/formularios/attachments/init` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:459` |
-| DELETE | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:448` |
-| GET | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:421` |
-| PUT | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:437` |
-| POST | `/api/conductor-portal/formularios/drafts/:clientSubmissionId/restaurar` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:409` |
-| GET | `/api/conductor-portal/formularios/drafts/papelera` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:399` |
-| GET | `/api/conductor-portal/formularios/ping` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:263` |
-| GET | `/api/conductor-portal/formularios/submissions` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:305` |
-| POST | `/api/conductor-portal/formularios/submissions` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:523` |
-| GET | `/api/conductor-portal/formularios/submissions/:id` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:315` |
-| GET | `/api/conductor-portal/formularios/submissions/:id/pdf` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:337` |
+| GET | `/api/conductor-portal/formularios` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:266` |
+| GET | `/api/conductor-portal/formularios/:assignmentId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:277` |
+| DELETE | `/api/conductor-portal/formularios/attachments/:id` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:474` |
+| POST | `/api/conductor-portal/formularios/attachments/:id/complete` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:483` |
+| POST | `/api/conductor-portal/formularios/attachments/init` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:458` |
+| DELETE | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:447` |
+| GET | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:420` |
+| PUT | `/api/conductor-portal/formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:436` |
+| POST | `/api/conductor-portal/formularios/drafts/:clientSubmissionId/restaurar` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:408` |
+| GET | `/api/conductor-portal/formularios/drafts/papelera` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:398` |
+| GET | `/api/conductor-portal/formularios/ping` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:262` |
+| GET | `/api/conductor-portal/formularios/submissions` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:304` |
+| POST | `/api/conductor-portal/formularios/submissions` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:522` |
+| GET | `/api/conductor-portal/formularios/submissions/:id` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:314` |
+| GET | `/api/conductor-portal/formularios/submissions/:id/pdf` | `src/modules/formularios-dinamicos/formularios-portal.routes.ts:336` |
 | GET | `/api/form-field-templates` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:152` |
 | POST | `/api/form-field-templates` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:153` |
 | DELETE | `/api/form-field-templates/:id` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:163` |
@@ -605,17 +600,17 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | POST | `/api/formularios/submissions/:id/restore` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:198` |
 | POST | `/api/formularios/submissions/:id/void` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:193` |
 | GET | `/api/formularios/submissions/export.csv` | `src/modules/formularios-dinamicos/formularios-dinamicos.routes.ts:190` |
-| GET | `/api/mis-formularios` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:127` |
-| GET | `/api/mis-formularios/:assignmentId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:251` |
-| DELETE | `/api/mis-formularios/attachments/:id` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:238` |
-| POST | `/api/mis-formularios/attachments/:id/complete` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:216` |
-| POST | `/api/mis-formularios/attachments/init` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:207` |
-| DELETE | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:192` |
-| GET | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:171` |
-| PUT | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:182` |
-| GET | `/api/mis-formularios/submissions` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:143` |
-| POST | `/api/mis-formularios/submissions` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:276` |
-| GET | `/api/mis-formularios/submissions/:id` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:153` |
+| GET | `/api/mis-formularios` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:126` |
+| GET | `/api/mis-formularios/:assignmentId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:250` |
+| DELETE | `/api/mis-formularios/attachments/:id` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:237` |
+| POST | `/api/mis-formularios/attachments/:id/complete` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:215` |
+| POST | `/api/mis-formularios/attachments/init` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:206` |
+| DELETE | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:191` |
+| GET | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:170` |
+| PUT | `/api/mis-formularios/drafts/:clientSubmissionId` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:181` |
+| GET | `/api/mis-formularios/submissions` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:142` |
+| POST | `/api/mis-formularios/submissions` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:275` |
+| GET | `/api/mis-formularios/submissions/:id` | `src/modules/formularios-dinamicos/formularios-mis.routes.ts:152` |
 
 ## formularios-sarlaft
 
@@ -639,25 +634,33 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:204` |
-| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:228` |
-| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:291` |
-| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:281` |
-| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:304` |
-| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:355` |
-| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:120` |
-| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:156` |
-| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:183` |
-| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:236` |
-| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:64` |
-| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:69` |
-| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:249` |
-| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:258` |
-| GET | `/api/hseq/plan-archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:150` |
-| GET | `/api/hseq/plan-ocurrencias` | `src/modules/hseq/hseq.routes.ts:132` |
-| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:83` |
-| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:100` |
-| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:92` |
+| GET | `/api/hseq/analisis-normativo` | `src/modules/hseq/hseq.routes.ts:534` |
+| PUT | `/api/hseq/analisis-normativo/:requisitoId` | `src/modules/hseq/hseq.routes.ts:545` |
+| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:258` |
+| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:282` |
+| GET | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:433` |
+| POST | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:445` |
+| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | `src/modules/hseq/hseq.routes.ts:498` |
+| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:564` |
+| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:349` |
+| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:362` |
+| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:411` |
+| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:178` |
+| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:197` |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:237` |
+| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:302` |
+| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | `src/modules/hseq/hseq.routes.ts:288` |
+| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:93` |
+| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:98` |
+| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:313` |
+| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:322` |
+| GET | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:513` |
+| POST | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:518` |
+| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:139` |
+| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:151` |
+| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:131` |
+| GET | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:112` |
+| POST | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:117` |
 
 ## incidentes
 
@@ -1080,33 +1083,6 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | Método | Ruta | Declarada en |
 |---|---|---|
 | POST | `/api/pdf/from-html` | `src/modules/pdf/pdf.routes.ts:8` |
-
-## plan-trabajo
-
-| Método | Ruta | Declarada en |
-|---|---|---|
-| GET | `/api/plan-trabajo` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:93` |
-| POST | `/api/plan-trabajo/:planId/activar` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:246` |
-| PUT | `/api/plan-trabajo/:planId/cargos` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:187` |
-| PUT | `/api/plan-trabajo/:planId/cargos/lote` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:218` |
-| POST | `/api/plan-trabajo/:planId/clonar` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:262` |
-| GET | `/api/plan-trabajo/:planId/gestion` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:145` |
-| GET | `/api/plan-trabajo/:planId/indicadores` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:160` |
-| PUT | `/api/plan-trabajo/:planId/indicadores/:numero` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:418` |
-| PUT | `/api/plan-trabajo/:planId/indicadores/:numero/bandas` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:452` |
-| PATCH | `/api/plan-trabajo/actividades/:id/evidencia-requerida` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:522` |
-| GET | `/api/plan-trabajo/evidencias/:id/url` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:507` |
-| POST | `/api/plan-trabajo/indicadores/:id/evidencias` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:486` |
-| GET | `/api/plan-trabajo/mis-actividades` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:49` |
-| PUT | `/api/plan-trabajo/ocurrencias/:id/asignaciones` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:286` |
-| PATCH | `/api/plan-trabajo/ocurrencias/:id/completar` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:350` |
-| PUT | `/api/plan-trabajo/ocurrencias/:id/conductores` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:316` |
-| POST | `/api/plan-trabajo/ocurrencias/:id/evidencias` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:397` |
-| PATCH | `/api/plan-trabajo/ocurrencias/:id/no-aplica` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:370` |
-| GET | `/api/plan-trabajo/ocurrencias/:id/participaciones` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:55` |
-| PATCH | `/api/plan-trabajo/participaciones/:id` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:61` |
-| POST | `/api/plan-trabajo/participaciones/:id/completar` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:70` |
-| POST | `/api/plan-trabajo/participaciones/:id/evidencias` | `src/modules/plan-trabajo/plan-trabajo.routes.ts:79` |
 
 ## primas
 

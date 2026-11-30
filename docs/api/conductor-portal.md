@@ -1,7 +1,5 @@
 # Portal del conductor
 
-Las rutas `/conductor-portal/mis-actividades` devuelven una tarea por participación individual. Su `id` identifica la participación; `ocurrencia_id` conserva el enlace al mes del plan. `realizados/cuota` mide las ventanas cumplidas por ese conductor. Los POST `/:id/evidencias` y `/:id/completar` actúan únicamente sobre su participación autenticada; el cierre de otra persona no modifica su avance.
-
 `/api/conductor-portal` · código en [`src/modules/conductor-portal/`](../../src/modules/conductor-portal/) · sin permiso de módulo: [token del portal](../autenticacion.md#portal-del-conductor) (`tipo: 'conductor_portal'`)
 
 API del portal del conductor: la web pública (`/public/portal`) y las apps
@@ -138,10 +136,6 @@ Todo se filtra por el conductor del token en el propio controlador o servicio:
 | GET | `/api/conductor-portal/notificaciones` | portal | Avisos sin leer (máx. 20) |
 | GET | `/api/conductor-portal/notificaciones/historial` | portal | Historial paginado de notificaciones |
 | POST | `/api/conductor-portal/notificaciones/:id/leida` | portal | Marca un aviso como leído |
-| GET | `/api/conductor-portal/mis-actividades` | portal | Lista actividades HSEQ/PESV asignadas al conductor autenticado |
-| POST | `/api/conductor-portal/mis-actividades/:id/completar` | conductor asignado | Cierra una ocurrencia; requiere evidencia si fue marcada obligatoria |
-| POST | `/api/conductor-portal/mis-actividades/:id/evidencias` | conductor asignado | Adjunta soporte multipart de máximo 8 MB |
-| GET | `/api/conductor-portal/mis-actividades/evidencias/:evidenciaId/url` | conductor asignado | Entrega URL firmada temporal del soporte propio |
 | GET | `/api/conductor-portal/servicios` | portal | Lista sus servicios |
 | GET | `/api/conductor-portal/servicios/:id` | portal | Detalle de un servicio con las observaciones administrativas |
 | GET | `/api/conductor-portal/servicios/:id/via` | portal | Ruta, tráfico, incidentes, peajes, paradas y riesgos |

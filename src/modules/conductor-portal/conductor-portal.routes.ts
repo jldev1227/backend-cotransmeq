@@ -63,13 +63,6 @@ import { NotificacionesService } from '../notificaciones/notificaciones.service'
 import { avisarDiaLaborado } from '../avisos-equipo/avisos-equipo.service'
 import { emitNotificacion } from '../../sockets'
 import { emitSheetInvalidate } from '../../sockets/sheet.gateway'
-import {
-  actualizarOcurrencia as actualizarOcurrenciaPlan,
-  evidenciaConductorPermitida,
-  listarActividadesConductor,
-  subirEvidencia
-} from '../plan-trabajo/plan-trabajo.service'
-import { completarParticipacion, participacionesDisponibles, progresoParticipacion } from '../plan-trabajo/plan-trabajo-participacion.service'
 
 /**
  * `tipo` exclusivo del token con el que Puppeteer abre la página que genera el
@@ -1971,87 +1964,7 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
       return reply.send({ success: true, data: vehiculos })
     })
 
-    // ─── Listar servicios del conductor (planificados, en curso, realizados) ───
-    /**
-     * Inbox del conductor: lo que todavía no ha visto.
-     *
-     * Solo las NO leídas y un tope de 20. Esto se consulta en cada ronda de
-     * sincronización de la app —cada minuto—, así que devolver el histórico
-     * completo sería pagar una consulta creciente para mostrar, casi siempre,
-     * cero avisos.
-     */
-    protectedApp.get('/conductor-portal/mis-actividades', {
-      schema: { description: 'Actividades HSEQ/PESV asignadas al conductor autenticado', tags: ['conductor-portal'] }
-    }, async (request: FastifyRequest, reply: FastifyReply) => {
-      try {
-        const conductor = (request as any).conductorPortal
-        return reply.send({ success: true, data: await listarActividadesConductor(conductor.id) })
-      } catch (error: any) {
-        return reply.status(error.statusCode || 500).send({ success: false, message: error.message || 'No se pudieron consultar las actividades.' })
-      }
-    })
-
-    protectedApp.post('/conductor-portal/mis-actividades/:id/completar', {
-      schema: { description: 'Completar una actividad asignada al conductor', tags: ['conductor-portal'] }
-    }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      try {
-        const conductor = (request as any).conductorPortal
-        if (!await participacionesDisponibles()) {
-          const asignacion = await prisma.plan_trabajo_asignacion.findFirst({
-            where: { ocurrencia_id: request.params.id, destinatario_tipo: 'CONDUCTOR', destinatario_id: conductor.id },
-            select: { id: true }
-          })
-          if (!asignacion) return reply.status(404).send({ success: false, message: 'No tienes asignada esta actividad.' })
-          const data = await actualizarOcurrenciaPlan({ id: request.params.id, estado: 'COMPLETADA', actorTipo: 'CONDUCTOR', actorId: conductor.id })
-          return reply.send({ success: true, data })
-        }
-        const data = await completarParticipacion(request.params.id, { tipo: 'CONDUCTOR', id: conductor.id })
-        return reply.send({ success: true, data })
-      } catch (error: any) {
-        return reply.status(error.statusCode || 500).send({ success: false, message: error.message || 'No se pudo completar la actividad.' })
-      }
-    })
-
-    protectedApp.post('/conductor-portal/mis-actividades/:id/evidencias', {
-      schema: { description: 'Adjuntar soporte a una actividad del conductor', tags: ['conductor-portal'] }
-    }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-      try {
-        const conductor = (request as any).conductorPortal
-        const individual = await participacionesDisponibles()
-        const participacion = individual ? await progresoParticipacion(request.params.id) : null
-        if (!individual) {
-          const asignacion = await prisma.plan_trabajo_asignacion.findFirst({
-            where: { ocurrencia_id: request.params.id, destinatario_tipo: 'CONDUCTOR', destinatario_id: conductor.id },
-            select: { id: true }
-          })
-          if (!asignacion) return reply.status(404).send({ success: false, message: 'No tienes asignada esta actividad.' })
-        }
-        if (participacion && (participacion.destinatario_tipo !== 'CONDUCTOR' || participacion.destinatario_id !== conductor.id))
-          return reply.status(404).send({ success: false, message: 'No tienes asignada esta actividad.' })
-        const archivo = await request.file({ limits: { files: 1, fileSize: 8 * 1024 * 1024 } })
-        if (!archivo) return reply.status(400).send({ success: false, message: 'Adjunta una imagen o documento.' })
-        const data = await subirEvidencia({
-          objetivoTipo: 'OCURRENCIA', objetivoId: participacion?.ocurrencia_id ?? request.params.id, actorTipo: 'CONDUCTOR', actorId: conductor.id,
-          nombre: archivo.filename, mime: archivo.mimetype, buffer: await archivo.toBuffer()
-        })
-        return reply.status(201).send({ success: true, data })
-      } catch (error: any) {
-        return reply.status(error.statusCode || 500).send({ success: false, message: error.message || 'No se pudo guardar el soporte.' })
-      }
-    })
-
-    protectedApp.get('/conductor-portal/mis-actividades/evidencias/:evidenciaId/url', {
-      schema: { description: 'Obtener acceso temporal a un soporte propio', tags: ['conductor-portal'] }
-    }, async (request: FastifyRequest<{ Params: { evidenciaId: string } }>, reply: FastifyReply) => {
-      try {
-        const conductor = (request as any).conductorPortal
-        const data = await evidenciaConductorPermitida(request.params.evidenciaId, conductor.id)
-        if (!data) return reply.status(404).send({ success: false, message: 'No se encontró el soporte asignado.' })
-        return reply.send({ success: true, data })
-      } catch (error: any) {
-        return reply.status(500).send({ success: false, message: error.message || 'No se pudo abrir el soporte.' })
-      }
-    })
+    // La bandeja HSEQ/PESV migró al Centro de evidencias del dashboard.
 
     protectedApp.get('/conductor-portal/notificaciones', {
       schema: {
