@@ -446,10 +446,9 @@ export function liquidarNomina(
       : 0;
 
   // ── Base prestacional (IBC) ───────────────────────────────────────────
-  // Entran: salario devengado, vacaciones, la fracción del ajuste Villanueva
-  // y el 100 % de los recargos de PAREX/Geopark cuando su interruptor está
-  // activo. NO entran auxilio de transporte, bonificaciones ni conceptos
-  // adicionales: suman al bruto pero no cotizan.
+  // Entran: salario devengado, incapacidad completa, vacaciones, la fracción
+  // del ajuste Villanueva y los recargos de PAREX/Geopark cuando cotizan.
+  // Auxilio, bonificaciones y conceptos adicionales no entran al IBC.
   const ajusteParaBase =
     entrada.diasAjusteDeducciones !== null && entrada.diasAjusteDeducciones !== undefined
       ? (ajusteSalarialCompleto / 30) * num(entrada.diasAjusteDeducciones)
@@ -470,6 +469,7 @@ export function liquidarNomina(
 
   const baseIbc =
     salarioDevengado +
+    valorIncapacidad +
     totalVacaciones +
     /// La licencia COTIZA: es salario para todos los efectos.
     totalLicencia +
