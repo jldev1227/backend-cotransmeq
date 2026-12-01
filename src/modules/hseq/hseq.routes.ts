@@ -10,14 +10,16 @@ import {
   headS3Object,
   sha256HexToBase64,
 } from '../../config/aws'
-import { emitNotificacion } from '../../sockets'
+import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
 import { HseqError } from './hseq.errors'
+import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
 
 const db = prisma as any
 const MAX_FILE_BYTES = 50 * 1024 * 1024
 const ESTADOS_VINCULO = ['POR_REVISAR', 'REQUIERE_AJUSTE', 'CUMPLE', 'NO_APLICA']
 const ESTADOS_CRONOGRAMA = ['PROGRAMADA', 'EN_EJECUCION', 'EJECUTADA', 'REPROGRAMADA', 'CANCELADA']
 const PERIODICIDADES = ['UNICA', 'DIARIA', 'SEMANAL', 'BIMENSUAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL']
+const ESTADOS_CONDUCTOR_ASIGNABLES = ['inactivo', 'suspendido', 'retirado', 'desvinculado']
 const dateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`)
 const fechaValida = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(dateOnly(value).getTime())
 const normalizarMeses = (value: unknown) => [...new Set((Array.isArray(value) ? value : []).map(Number).filter((mes) => Number.isInteger(mes) && mes >= 1 && mes <= 12))].sort((a, b) => a - b)
@@ -131,7 +133,7 @@ export async function hseqRoutes(app: FastifyInstance) {
   app.get('/hseq/responsables', { preHandler: leer }, async (_request, reply) => {
     const [usuarios, conductores] = await Promise.all([
       db.usuarios.findMany({ where: { activo: true }, select: { id: true, nombre: true, correo: true, telefono: true, area: true, cargo: true }, orderBy: { nombre: 'asc' }, take: 500 }),
-      db.conductores.findMany({ where: { estado: 'activo', deleted_at: null }, select: { id: true, nombre: true, apellido: true, email: true, telefono: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }], take: 1000 }),
+      db.conductores.findMany({ where: { mostrar_auditoria: true, estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null }, select: { id: true, nombre: true, apellido: true, email: true, telefono: true, sede_trabajo: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }], take: 1000 }),
     ])
     return reply.send({ success: true, data: { usuarios, conductores } })
   })
@@ -430,13 +432,44 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: updated })
   })
 
+  app.get('/hseq/asignaciones/sugerencias', { preHandler: leer }, async (_request, reply) => {
+    const [asignaciones, evidencias] = await Promise.all([
+      db.hseq_asignacion.findMany({ where: { deleted_at: null }, select: { documento: true, codigo_formato: true, solicitante: true }, orderBy: { created_at: 'desc' }, take: 500 }),
+      db.hseq_evidencia.findMany({ where: { deleted_at: null }, select: { responsable: true, codigo_formato: true }, orderBy: { created_at: 'desc' }, take: 500 }),
+    ])
+    const values = (items: any[], key: string) => [...new Set(items.map((item) => String(item[key] ?? '').trim()).filter(Boolean))]
+    return reply.send({ success: true, data: { documentos: values(asignaciones, 'documento'), formatos: values(asignaciones, 'codigo_formato'), solicitantes: values(asignaciones, 'solicitante'), responsables: values(evidencias, 'responsable'), codigosFormato: values(evidencias, 'codigo_formato') } })
+  })
+
   app.get('/hseq/asignaciones', { preHandler: leer }, async (request, reply) => {
     const vigencia = Number((request.query as any)?.vigencia) || new Date().getFullYear()
     const filas = await db.hseq_asignacion.findMany({
       where: { vigencia, deleted_at: null }, include: {
         requisito: { include: { items: { where: { activo: true }, orderBy: { orden: 'asc' } } } },
+        requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } },
         cronograma: true,
-        destinatarios: { include: { sede: true, seguimientos: { orderBy: [{ vigencia: 'asc' }, { mes: 'asc' }] } } },
+        destinatarios: {
+          include: {
+            sede: true,
+            seguimientos: {
+              include: {
+                evidencia: {
+                  select: {
+                    id: true,
+                    actividad: true,
+                    estado: true,
+                    archivos: {
+                      where: { estado: 'VERIFICADO' },
+                      select: { id: true, nombre_archivo: true },
+                      orderBy: { created_at: 'asc' },
+                    },
+                  },
+                },
+              },
+              orderBy: [{ vigencia: 'asc' }, { periodo_numero: 'asc' }],
+            },
+          },
+        },
       }, orderBy: [{ fecha_limite: 'asc' }, { created_at: 'desc' }],
     })
     return reply.send({ success: true, data: filas })
@@ -450,8 +483,11 @@ export async function hseqRoutes(app: FastifyInstance) {
     if (!actividad || !documento || !Number.isInteger(vigencia)) fail('Completa la actividad, el documento solicitado y la vigencia.')
     const fecha = body.fecha_limite ? String(body.fecha_limite) : null
     if (fecha && !fechaValida(fecha)) fail('La fecha límite no es válida.')
-    const requisitoId = body.requisito_id ? String(body.requisito_id) : null
-    if (requisitoId && !await db.hseq_requisito.findFirst({ where: { id: requisitoId, activo: true }, select: { id: true } })) fail('No se encontró el requisito seleccionado.', 404)
+    const requisitoIds = [...new Set((Array.isArray(body.requisito_ids) ? body.requisito_ids : body.requisito_id ? [body.requisito_id] : []).map(String).filter(Boolean))]
+    if (!requisitoIds.length) fail('Selecciona al menos un requisito relacionado.')
+    if (await db.hseq_requisito.count({ where: { id: { in: requisitoIds }, activo: true } }) !== requisitoIds.length) fail('Uno de los requisitos seleccionados ya no está activo.', 404)
+    const frecuencia = String(body.frecuencia ?? 'MENSUAL')
+    if (!FRECUENCIAS_ASIGNACION.includes(frecuencia as any)) fail('La frecuencia de la asignación no es válida.')
     const cronogramaId = body.cronograma_id ? String(body.cronograma_id) : null
     if (cronogramaId && !await db.hseq_cronograma.findFirst({ where: { id: cronogramaId, deleted_at: null }, select: { id: true } })) fail('No se encontró la actividad del cronograma.', 404)
     const sedesIds = [...new Set((Array.isArray(body.sede_ids) ? body.sede_ids : []).map(String))]
@@ -462,18 +498,20 @@ export async function hseqRoutes(app: FastifyInstance) {
     const idsConductores = [...new Set(destinatarios.filter((r: any) => r.tipo === 'CONDUCTOR').map((r: any) => String(r.id)))]
     const [usuariosCount, conductoresCount] = await Promise.all([
       idsUsuarios.length ? db.usuarios.count({ where: { id: { in: idsUsuarios }, activo: true } }) : 0,
-      idsConductores.length ? db.conductores.count({ where: { id: { in: idsConductores }, estado: 'activo', deleted_at: null } }) : 0,
+      idsConductores.length ? db.conductores.count({ where: { id: { in: idsConductores }, mostrar_auditoria: true, estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null } }) : 0,
     ])
     if (usuariosCount !== idsUsuarios.length || conductoresCount !== idsConductores.length) fail('Una persona seleccionada ya no está activa o no existe.')
     const sedesPorDestinatario = (recipient: any) => Array.isArray(recipient.sede_ids) ? recipient.sede_ids.map(String) : recipient.sede_id ? [String(recipient.sede_id)] : sedesIds
     const meses = normalizarMeses(body.meses)
-    const months = meses.length ? meses : Array.from({ length: 12 }, (_, index) => index + 1)
+    const periodos = meses.length && !body.frecuencia
+      ? meses.map((month, index) => ({ periodo_numero: index + 1, periodo_nombre: new Date(Date.UTC(vigencia, month - 1, 1)).toLocaleDateString('es-CO', { month: 'long', timeZone: 'UTC' }) + ` ${vigencia}`, periodo_desde: `${vigencia}-${String(month).padStart(2, '0')}-01`, periodo_hasta: new Date(Date.UTC(vigencia, month, 0)).toISOString().slice(0, 10), mes: month }))
+      : generarPeriodosAsignacion(vigencia, frecuencia as any)
     const fila = await db.hseq_asignacion.create({
       data: {
-        requisito_id: requisitoId, cronograma_id: cronogramaId, actividad, documento, vigencia,
+        requisito_id: requisitoIds[0], requisitos: { create: requisitoIds.map((requisito_id: string) => ({ requisito_id })) }, cronograma_id: cronogramaId, actividad, documento, vigencia, frecuencia,
         codigo_formato: body.codigo_formato ? String(body.codigo_formato).slice(0, 100) : null,
         fecha_limite: fecha ? dateOnly(fecha) : null,
-        medio_entrega: ['CORREO', 'WHATSAPP', 'ONEDRIVE', 'FISICO'].includes(body.medio_entrega) ? body.medio_entrega : 'OTRO',
+        medio_entrega: ['CORREO', 'WHATSAPP', 'ONEDRIVE', 'FISICO', 'APLICACION_MOVIL'].includes(body.medio_entrega) ? body.medio_entrega : 'OTRO',
         instrucciones: body.instrucciones ? String(body.instrucciones) : null,
         solicitante: body.solicitante ? String(body.solicitante).slice(0, 255) : null,
         creado_por_id: actor(request),
@@ -486,12 +524,31 @@ export async function hseqRoutes(app: FastifyInstance) {
             destinatario_tipo: tipo, destinatario_id: id,
             destinatario_nombre: recipient.nombre ? String(recipient.nombre).slice(0, 255) : null,
             sede_id,
-            seguimientos: { create: months.map((mes: number) => ({ vigencia, mes, estado: 'PENDIENTE' })) },
+            seguimientos: { create: periodos.map((periodo) => ({ ...periodo, vigencia, periodo_desde: dateOnly(periodo.periodo_desde), periodo_hasta: dateOnly(periodo.periodo_hasta), estado: 'PENDIENTE' })) },
           }))
         }) },
-      }, include: { requisito: true, destinatarios: { include: { sede: true, seguimientos: true } } },
+      }, include: { requisito: true, requisitos: { include: { requisito: true } }, destinatarios: { include: { sede: true, seguimientos: true } } },
     })
-    await audit('ASIGNACION', fila.id, 'CREAR', actor(request), undefined, { actividad, documento, personas: fila.destinatarios.length, meses: months })
+    await audit('ASIGNACION', fila.id, 'CREAR', actor(request), undefined, { actividad, documento, frecuencia, requisitos: requisitoIds, personas: fila.destinatarios.length, periodos: periodos.length })
+    const destinatariosUnicos = new Map<string, any>()
+    for (const recipient of fila.destinatarios as any[]) destinatariosUnicos.set(`${recipient.destinatario_tipo}:${recipient.destinatario_id}`, recipient)
+    for (const recipient of destinatariosUnicos.values() as Iterable<any>) {
+      try {
+        const fechaEntrega = fila.fecha_limite ? ` · entrega antes de ${new Date(fila.fecha_limite).toLocaleDateString('es-CO', { timeZone: 'UTC' })}` : ''
+        const mensaje = `${fila.actividad} · ${fila.documento}${fechaEntrega}`
+        if (recipient.destinatario_tipo === 'CONDUCTOR') {
+          const codigo = fila.codigo_formato ?? fila.id.slice(0, 8).toUpperCase()
+          const datos = { type: 'HSEQ_ACTIVIDAD_ASIGNADA', assignment_id: fila.id, assignment_code: codigo, route: '/actividades', mobile_route: '/actividades' }
+          const aviso = await db.conductor_notification.create({ data: { conductor_id: recipient.destinatario_id, tipo: 'HSEQ_ACTIVIDAD_ASIGNADA', titulo: 'Nueva actividad HSEQ/PESV', cuerpo: mensaje, datos } })
+          emitirAvisoConductor(recipient.destinatario_id, { id: aviso.id, tipo: aviso.tipo, titulo: aviso.titulo, cuerpo: aviso.cuerpo, datos, created_at: aviso.created_at.toISOString() })
+        } else {
+          const notificacion = await db.notificacion.create({ data: { usuario_id: recipient.destinatario_id, tipo: 'GENERAL', titulo: 'Nueva actividad HSEQ/PESV asignada', mensaje, referencia_id: fila.id, referencia_tipo: 'HSEQ_ASIGNACION' } })
+          emitNotificacion(notificacion)
+        }
+      } catch (error) {
+        app.log.error({ err: error, assignmentId: fila.id, recipientId: recipient.destinatario_id }, 'No fue posible emitir la notificación de la asignación HSEQ/PESV')
+      }
+    }
     return reply.status(201).send({ success: true, data: fila })
   })
 
@@ -501,11 +558,17 @@ export async function hseqRoutes(app: FastifyInstance) {
     if (!['PENDIENTE', 'SOLICITADA', 'RECIBIDA', 'POR_REVISAR', 'APROBADA', 'REQUIERE_AJUSTE', 'NO_APLICA'].includes(estado)) fail('El estado de seguimiento no es válido.')
     const actual = await db.hseq_asignacion_seguimiento.findFirst({ where: { id: request.params.seguimientoId, destinatario: { asignacion_id: request.params.id } } })
     if (!actual) fail('No se encontró el periodo asignado.', 404)
-    const updated = await db.hseq_asignacion_seguimiento.update({ where: { id: actual.id }, data: {
-      estado, fecha_entrega: body.fecha_entrega ? new Date(body.fecha_entrega) : ['RECIBIDA', 'APROBADA'].includes(estado) ? new Date() : null,
-      evidencia_id: body.evidencia_id ? String(body.evidencia_id) : null,
-      observacion: body.observacion === undefined ? actual.observacion : body.observacion ? String(body.observacion) : null,
-    } })
+    const updated = await db.$transaction(async (tx: any) => {
+      const seguimiento = await tx.hseq_asignacion_seguimiento.update({ where: { id: actual.id }, data: {
+        estado, fecha_entrega: body.fecha_entrega ? new Date(body.fecha_entrega) : ['RECIBIDA', 'APROBADA'].includes(estado) ? new Date() : null,
+        evidencia_id: body.evidencia_id ? String(body.evidencia_id) : null,
+        observacion: body.observacion === undefined ? actual.observacion : body.observacion ? String(body.observacion) : null,
+      } })
+      if (actual.evidencia_id && ['APROBADA', 'REQUIERE_AJUSTE'].includes(estado)) {
+        await tx.hseq_evidencia.update({ where: { id: actual.evidencia_id }, data: { estado, observacion_revision: seguimiento.observacion, revisado_por_id: actor(request), revisado_at: new Date() } })
+      }
+      return seguimiento
+    })
     await audit('ASIGNACION', request.params.id, 'ACTUALIZAR_SEGUIMIENTO', actor(request), { estado: actual.estado }, { estado, vigencia: actual.vigencia, mes: actual.mes })
     return reply.send({ success: true, data: updated })
   })

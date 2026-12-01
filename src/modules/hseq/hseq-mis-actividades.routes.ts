@@ -1,0 +1,359 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import jwt from 'jsonwebtoken'
+import { randomUUID } from 'crypto'
+import { prisma } from '../../config/prisma'
+import {
+  computeS3ObjectSha256,
+  getS3DownloadUrl,
+  getS3UploadUrl,
+  headS3Object,
+  sha256HexToBase64,
+} from '../../config/aws'
+import { env } from '../../config/env'
+import { authMiddleware } from '../../middlewares/auth.middleware'
+import { requirePermission } from '../../middlewares/permissions.middleware'
+import { tokenPortalRegistrado } from '../conductor-portal/portal-token.service'
+
+const db = prisma as any
+const MAX_FILE_BYTES = 50 * 1024 * 1024
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const dateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`)
+const optionalText = (value: unknown, max = 10000) => value == null || String(value).trim() === '' ? null : String(value).trim().slice(0, max)
+
+type Actor = { kind: 'ADMIN' | 'CONDUCTOR'; id: string; nombre: string }
+
+class ActivityError extends Error {
+  constructor(readonly statusCode: number, readonly code: string, message: string) {
+    super(message)
+    this.name = 'ActivityError'
+  }
+}
+
+function fail(status: number, code: string, message: string): never {
+  throw new ActivityError(status, code, message)
+}
+
+function actorAdmin(request: FastifyRequest): Actor {
+  const user = (request as any).user
+  return { kind: 'ADMIN', id: String(user?.id ?? ''), nombre: String(user?.nombre ?? user?.name ?? user?.correo ?? 'Personal administrativo') }
+}
+
+function actorPortal(request: FastifyRequest): Actor {
+  return (request as any).hseqPortalActor
+}
+
+function nombreArchivo(value: unknown): string {
+  const name = String(value ?? 'archivo').split(/[\\/]/).pop()!.replace(/[\u0000-\u001f]/g, '').trim()
+  return (name || 'archivo').slice(0, 255)
+}
+
+function fechaBogota(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '01'
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+function actorWhere(actor: Actor) {
+  return { destinatario: { destinatario_tipo: actor.kind, destinatario_id: actor.id } }
+}
+
+/** Busca el periodo bajo su propio destinatario para impedir IDs de otra persona. */
+async function periodoPropio(id: string, actor: Actor) {
+  const period = await db.hseq_asignacion_seguimiento.findFirst({
+    where: { id, ...actorWhere(actor), destinatario: { ...actorWhere(actor).destinatario, asignacion: { deleted_at: null } } },
+    include: {
+      destinatario: {
+        include: {
+          sede: { select: { id: true, nombre: true } },
+          asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } } },
+        },
+      },
+      evidencia: { select: { id: true, estado: true } },
+    },
+  })
+  if (!period) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró esta actividad asignada.')
+  return period
+}
+
+async function evidenciaPropia(periodId: string, evidenceId: string, actor: Actor) {
+  const period = await periodoPropio(periodId, actor)
+  if (period.evidencia_id !== evidenceId) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró la evidencia de esta actividad.')
+  const evidence = await db.hseq_evidencia.findFirst({ where: { id: evidenceId, deleted_at: null } })
+  if (!evidence) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró la evidencia de esta actividad.')
+  return { period, evidence }
+}
+
+function asegurarPeriodoAbierto(period: any) {
+  if (['RECIBIDA', 'APROBADA', 'NO_APLICA'].includes(period.estado)) {
+    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya fue entregada. Si requiere cambios, espera una solicitud de ajuste.')
+  }
+}
+
+function incluirActividades(vigencia?: number) {
+  return {
+    where: {
+      ...(vigencia ? { vigencia } : {}),
+      destinatario: {
+        asignacion: { deleted_at: null },
+      },
+    },
+    include: {
+      destinatario: {
+        include: {
+          sede: { select: { id: true, nombre: true } },
+          asignacion: {
+            include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } },
+          },
+        },
+      },
+      evidencia: {
+        select: {
+          id: true,
+          actividad: true,
+          estado: true,
+          archivos: {
+            where: { estado: 'VERIFICADO' },
+            select: { id: true, nombre_archivo: true, mime_type: true, tamano_bytes: true, created_at: true },
+            orderBy: { created_at: 'asc' },
+          },
+        },
+      },
+    },
+    orderBy: [{ vigencia: 'desc' as const }, { periodo_numero: 'asc' as const }],
+  }
+}
+
+async function listarActividades(actor: Actor, vigencia?: number) {
+  const destinatarios = await db.hseq_asignacion_destinatario.findMany({
+    where: {
+      destinatario_tipo: actor.kind,
+      destinatario_id: actor.id,
+      asignacion: { deleted_at: null },
+    },
+    include: {
+      asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } } },
+      sede: { select: { id: true, nombre: true } },
+      seguimientos: incluirActividades(vigencia),
+    },
+    orderBy: { created_at: 'desc' },
+  })
+  return destinatarios.flatMap((recipient: any) => recipient.seguimientos.map((period: any) => ({
+    id: period.id,
+    vigencia: period.vigencia,
+    mes: period.mes,
+    periodo_numero: period.periodo_numero,
+    periodo_nombre: period.periodo_nombre,
+    periodo_desde: period.periodo_desde,
+    periodo_hasta: period.periodo_hasta,
+    estado: period.estado,
+    fecha_entrega: period.fecha_entrega,
+    observacion: period.observacion,
+    evidencia: period.evidencia,
+    destinatario: {
+      id: recipient.id,
+      nombre: recipient.destinatario_nombre ?? 'Personal asignado',
+      sede_id: recipient.sede_id,
+      sede_nombre: recipient.sede?.nombre ?? null,
+    },
+    asignacion: {
+      id: recipient.asignacion.id,
+      codigo: recipient.asignacion.codigo_formato ?? recipient.asignacion.id.slice(0, 8).toUpperCase(),
+      actividad: recipient.asignacion.actividad,
+      documento: recipient.asignacion.documento,
+      formato: recipient.asignacion.codigo_formato,
+      fecha_limite: recipient.asignacion.fecha_limite,
+      instrucciones: recipient.asignacion.instrucciones,
+      requisito: recipient.asignacion.requisito,
+      requisitos: (recipient.asignacion.requisitos ?? []).map((link: any) => link.requisito),
+      frecuencia: recipient.asignacion.frecuencia,
+    },
+  })))
+}
+
+async function iniciarEntrega(periodId: string, actor: Actor, observacion?: unknown) {
+  const period = await periodoPropio(periodId, actor)
+  if (['RECIBIDA', 'APROBADA', 'NO_APLICA'].includes(period.estado)) {
+    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya fue entregada. Si requiere cambios, espera una solicitud de ajuste.')
+  }
+
+  /// Una actividad que requiere ajustes recibe una ficha nueva; el soporte anterior
+  /// permanece en el historial y no se borra al reemplazar la entrega.
+  if (period.evidencia_id && period.estado !== 'REQUIERE_AJUSTE') {
+    return { evidencia_id: period.evidencia_id, reanudada: true }
+  }
+
+  const recipient = period.destinatario
+  const assignment = recipient.asignacion
+  const evidence = await db.$transaction(async (tx: any) => {
+    const created = await tx.hseq_evidencia.create({ data: {
+      vigencia: period.vigencia,
+      actividad: `${assignment.actividad} · ${assignment.documento}`.slice(0, 500),
+      fecha_ejecucion: dateOnly(fechaBogota()),
+      tipo_evidencia: 'Entrega de actividad HSEQ/PESV',
+      responsable: recipient.destinatario_nombre ?? 'Personal asignado',
+      codigo_formato: assignment.codigo_formato,
+      descripcion: optionalText(observacion),
+      estado: 'CARGADA',
+      creado_por_id: actor.id,
+    } })
+    const requisitoIds = [...new Set([...(assignment.requisitos ?? []).map((link: any) => link.requisito_id), assignment.requisito_id].filter(Boolean))]
+    for (const requisito_id of requisitoIds) await tx.hseq_evidencia_requisito.create({ data: {
+      evidencia_id: created.id,
+      requisito_id,
+      veredicto: 'POR_REVISAR',
+    } })
+    if (recipient.sede_id) {
+      await tx.hseq_evidencia_sede.create({ data: { evidencia_id: created.id, sede_id: recipient.sede_id } })
+    }
+    await tx.hseq_asignacion_seguimiento.update({ where: { id: period.id }, data: { evidencia_id: created.id } })
+    await tx.hseq_auditoria.create({ data: {
+      entidad: 'ASIGNACION_SEGUIMIENTO', entidad_id: period.id, accion: 'INICIAR_ENTREGA', actor_id: actor.id,
+      antes: { estado: period.estado, evidencia_id: period.evidencia_id }, despues: { evidencia_id: created.id },
+    } })
+    return created
+  })
+  return { evidencia_id: evidence.id, reanudada: false }
+}
+
+async function crearTicket(actor: Actor, periodId: string, evidenceId: string, body: any) {
+  const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  asegurarPeriodoAbierto(period)
+  const name = nombreArchivo(body?.nombre_archivo)
+  const mime = optionalText(body?.mime_type, 255) || 'application/octet-stream'
+  const size = Number(body?.tamano_bytes)
+  const checksum = String(body?.checksum_sha256 ?? '').toLowerCase()
+  if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) fail(400, 'HSEQ_DATOS_INVALIDOS', 'El archivo debe pesar entre 1 byte y 50 MB.')
+  if (!/^[0-9a-f]{64}$/.test(checksum)) fail(400, 'HSEQ_DATOS_INVALIDOS', 'El SHA-256 del archivo no tiene un formato válido.')
+  const key = `hseq/evidencias/${evidenceId}/${randomUUID()}-${name}`
+  const checksumBase64 = sha256HexToBase64(checksum)
+  const url = await getS3UploadUrl(key, mime, size, checksumBase64)
+  const file = await db.hseq_evidencia_archivo.create({ data: {
+    evidencia_id: evidenceId, s3_key: key, nombre_archivo: name, mime_type: mime,
+    tamano_bytes: size, checksum_sha256: checksum, ubicacion: optionalText(body?.ubicacion), estado: 'PENDIENTE',
+  } })
+  return { archivo_id: file.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } }
+}
+
+async function confirmarArchivo(actor: Actor, periodId: string, evidenceId: string, fileId: string) {
+  const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  asegurarPeriodoAbierto(period)
+  const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: fileId, evidencia_id: evidenceId } })
+  if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el archivo de esta entrega.')
+  if (file.estado === 'VERIFICADO') return file
+  const metadata = await headS3Object(file.s3_key)
+  if (!metadata || metadata.contentLength !== file.tamano_bytes) {
+    await db.hseq_evidencia_archivo.update({ where: { id: file.id }, data: { estado: 'FALLIDO' } })
+    fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'El archivo no está completo en el almacenamiento privado.')
+  }
+  const checksum = metadata.checksumSha256
+    ? Buffer.from(metadata.checksumSha256, 'base64').toString('hex')
+    : (await computeS3ObjectSha256(file.s3_key, file.tamano_bytes))?.sha256Hex
+  if (checksum !== file.checksum_sha256) {
+    await db.hseq_evidencia_archivo.update({ where: { id: file.id }, data: { estado: 'FALLIDO' } })
+    fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'El archivo no superó la verificación de integridad.')
+  }
+  const verified = await db.hseq_evidencia_archivo.update({ where: { id: file.id }, data: { estado: 'VERIFICADO', verificado_at: new Date() } })
+  await db.hseq_auditoria.create({ data: {
+    entidad: 'ARCHIVO', entidad_id: file.id, accion: 'VERIFICAR_ENTREGA', actor_id: actor.id,
+    despues: { nombre_archivo: file.nombre_archivo, tamano_bytes: file.tamano_bytes },
+  } })
+  return verified
+}
+
+async function finalizarEntrega(periodId: string, evidenceId: string, actor: Actor, body: any) {
+  const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  asegurarPeriodoAbierto(period)
+  const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+  if (!count) fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'Adjunta al menos un archivo verificado antes de enviar la actividad.')
+  const today = fechaBogota()
+  const updated = await db.$transaction(async (tx: any) => {
+    const next = await tx.hseq_asignacion_seguimiento.update({ where: { id: periodId }, data: {
+      estado: 'RECIBIDA', fecha_entrega: dateOnly(today), observacion: body?.observacion === undefined ? period.observacion : optionalText(body.observacion),
+    } })
+    await tx.hseq_evidencia.update({ where: { id: evidenceId }, data: { estado: 'CARGADA', descripcion: optionalText(body?.observacion) ?? undefined } })
+    await tx.hseq_auditoria.create({ data: {
+      entidad: 'ASIGNACION_SEGUIMIENTO', entidad_id: periodId, accion: 'ENTREGAR', actor_id: actor.id,
+      antes: { estado: period.estado }, despues: { estado: 'RECIBIDA', fecha_entrega: today, evidencia_id: evidenceId, archivos: count },
+    } })
+    return next
+  })
+  return { ...updated, archivos_verificados: count }
+}
+
+async function descargarArchivo(actor: Actor, periodId: string, evidenceId: string, fileId: string) {
+  await evidenciaPropia(periodId, evidenceId, actor)
+  const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: fileId, evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+  if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el archivo verificado.')
+  return { url: await getS3DownloadUrl(file.s3_key, file.nombre_archivo) }
+}
+
+async function portalAuth(request: FastifyRequest, reply: FastifyReply) {
+  const authorization = request.headers.authorization
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : ''
+  if (!token) return reply.status(401).send({ success: false, error: { code: 'UNAUTHORIZED', message: 'Token del portal no proporcionado.' } })
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET) as any
+    if (payload.tipo !== 'conductor_portal' || typeof payload.sub !== 'string' || !(await tokenPortalRegistrado(token))) {
+      return reply.status(401).send({ success: false, error: { code: 'UNAUTHORIZED', message: 'Tu acceso al portal venció o fue revocado.' } })
+    }
+    ;(request as any).hseqPortalActor = { kind: 'CONDUCTOR', id: payload.sub, nombre: String(payload.nombre ?? 'Conductor') } satisfies Actor
+  } catch {
+    return reply.status(401).send({ success: false, error: { code: 'UNAUTHORIZED', message: 'Token inválido o expirado.' } })
+  }
+}
+
+function registerSelfRoutes(app: FastifyInstance, base: string, options: Record<string, unknown>, resolveActor: (request: FastifyRequest) => Actor) {
+  app.get(base, options as any, async (request, reply) => {
+    const query = request.query as any
+    const vigencia = query?.vigencia == null ? undefined : Number(query.vigencia)
+    if (vigencia !== undefined && (!Number.isInteger(vigencia) || vigencia < 2000 || vigencia > 2200)) fail(400, 'HSEQ_DATOS_INVALIDOS', 'La vigencia no es válida.')
+    reply.header('Cache-Control', 'no-store')
+    return reply.send({ success: true, data: await listarActividades(resolveActor(request), vigencia) })
+  })
+
+  app.post(`${base}/:seguimientoId/evidencia`, options as any, async (request, reply) => {
+    const { seguimientoId } = request.params as { seguimientoId: string }
+    return reply.send({ success: true, data: await iniciarEntrega(seguimientoId, resolveActor(request), (request.body as any)?.observacion) })
+  })
+
+  app.post(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/presign`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId } = request.params as { seguimientoId: string; evidenciaId: string }
+    const data = await crearTicket(resolveActor(request), seguimientoId, evidenciaId, request.body)
+    return reply.send({ success: true, data })
+  })
+
+  app.post(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId, archivoId } = request.params as { seguimientoId: string; evidenciaId: string; archivoId: string }
+    const data = await confirmarArchivo(resolveActor(request), seguimientoId, evidenciaId, archivoId)
+    return reply.send({ success: true, data })
+  })
+
+  app.post(`${base}/:seguimientoId/evidencia/:evidenciaId/finalizar`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId } = request.params as { seguimientoId: string; evidenciaId: string }
+    const data = await finalizarEntrega(seguimientoId, evidenciaId, resolveActor(request), request.body)
+    return reply.send({ success: true, data })
+  })
+
+  app.get(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId, archivoId } = request.params as { seguimientoId: string; evidenciaId: string; archivoId: string }
+    return reply.send({ success: true, data: await descargarArchivo(resolveActor(request), seguimientoId, evidenciaId, archivoId) })
+  })
+}
+
+export async function hseqMisActividadesRoutes(app: FastifyInstance) {
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ActivityError) return reply.status(error.statusCode).send({ success: false, code: error.code, message: error.message })
+    app.log.error({ err: error, url: request.url }, 'Error en Mis actividades HSEQ/PESV')
+    return reply.status(500).send({ success: false, code: 'HSEQ_ERROR_INTERNO', message: 'No fue posible procesar la actividad asignada.' })
+  })
+
+  const usuario = {
+    onRequest: authMiddleware,
+    preHandler: requirePermission('mis-actividades', 'read'),
+  }
+  const conductor = { onRequest: portalAuth }
+  registerSelfRoutes(app, '/hseq/mis-actividades', usuario, actorAdmin)
+  registerSelfRoutes(app, '/conductor-portal/mis-actividades', conductor, actorPortal)
+}
