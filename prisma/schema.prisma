@@ -6827,6 +6827,7 @@ model hseq_requisito {
   evidencias  hseq_evidencia_requisito[]
   cronogramas hseq_cronograma[]
   asignaciones hseq_asignacion[]
+  asignaciones_relacionadas hseq_asignacion_requisito[]
   analisis     hseq_analisis_normativo[]
 
   @@index([elemento, activo])
@@ -7112,6 +7113,7 @@ model hseq_asignacion {
   documento      String
   codigo_formato String?   @db.VarChar(100)
   vigencia       Int
+  frecuencia     String    @default("MENSUAL") @db.VarChar(20)
   fecha_limite   DateTime? @db.Date
   medio_entrega  String    @default("OTRO") @db.VarChar(40)
   instrucciones  String?
@@ -7122,12 +7124,25 @@ model hseq_asignacion {
   deleted_at     DateTime? @db.Timestamptz(6)
 
   requisito     hseq_requisito?                @relation(fields: [requisito_id], references: [id], onDelete: SetNull)
+  requisitos    hseq_asignacion_requisito[]
   cronograma    hseq_cronograma?               @relation(fields: [cronograma_id], references: [id], onDelete: SetNull)
   destinatarios hseq_asignacion_destinatario[]
 
   @@index([vigencia, fecha_limite])
   @@index([requisito_id])
   @@index([deleted_at])
+}
+
+model hseq_asignacion_requisito {
+  asignacion_id String   @db.Uuid
+  requisito_id  String   @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  asignacion hseq_asignacion @relation(fields: [asignacion_id], references: [id], onDelete: Cascade)
+  requisito  hseq_requisito  @relation(fields: [requisito_id], references: [id], onDelete: Cascade)
+
+  @@id([asignacion_id, requisito_id])
+  @@index([requisito_id, asignacion_id], map: "hseq_asignacion_requisito_requisito_idx")
 }
 
 model hseq_asignacion_destinatario {
@@ -7152,6 +7167,10 @@ model hseq_asignacion_seguimiento {
   destinatario_id String    @db.Uuid
   vigencia        Int
   mes             Int       @db.SmallInt
+  periodo_numero  Int       @default(1) @db.SmallInt
+  periodo_nombre  String    @default("") @db.VarChar(100)
+  periodo_desde   DateTime? @db.Date
+  periodo_hasta   DateTime? @db.Date
   estado          String    @default("PENDIENTE") @db.VarChar(30)
   fecha_entrega   DateTime? @db.Timestamptz(6)
   evidencia_id    String?   @db.Uuid
@@ -7161,8 +7180,8 @@ model hseq_asignacion_seguimiento {
   destinatario hseq_asignacion_destinatario @relation(fields: [destinatario_id], references: [id], onDelete: Cascade)
   evidencia    hseq_evidencia?              @relation(fields: [evidencia_id], references: [id], onDelete: SetNull)
 
-  @@unique([destinatario_id, vigencia, mes])
-  @@index([vigencia, mes, estado])
+  @@unique([destinatario_id, vigencia, periodo_numero], map: "hseq_asignacion_seguimiento_destinatario_vigencia_periodo_key")
+  @@index([vigencia, periodo_numero, estado], map: "hseq_asignacion_seguimiento_estado_idx")
 }
 
 model hseq_norma {

@@ -65,6 +65,7 @@ export const MODULOS_APP: readonly ModuloApp[] = [
   { id: 'encuestas', etiqueta: 'Encuestas', ruta: '/dashboard/encuestas', alias: ['sondeos', 'formularios de opinión'] },
   { id: 'formularios', etiqueta: 'Formularios', ruta: '/dashboard/formularios', alias: ['constructor de formularios'] },
   { id: 'mis-formularios', etiqueta: 'Mis formularios', ruta: '/dashboard/mis-formularios' },
+  { id: 'mis-actividades', etiqueta: 'Mis actividades', ruta: '/dashboard/mis-actividades' },
   { id: 'nomina', etiqueta: 'Nómina', ruta: '/dashboard/nomina/canvas', alias: ['nomina', 'desprendibles'] },
   {
     id: 'liquidaciones-servicios',

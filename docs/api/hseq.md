@@ -9,7 +9,7 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 - Cada requisito tiene ítems de evidencia esperada normalizados y relaciones explícitas con normas y sus referencias. Un registro de evidencia se puede asociar a varios requisitos e ítems; cada vínculo conserva su veredicto, nota y revisor.
 - Las sedes se relacionan muchos-a-muchos con evidencias y actividades. Los archivos conservan nombre, ubicación alternativa, tamaño y SHA-256 verificado; el contenido queda en S3 privado.
 - Los indicadores tienen valores por vigencia y mes, con meta aplicada y relaciones a evidencias.
-- El cronograma conserva recurrencia, sedes, asignaciones e historial de gestión. Las solicitudes de evidencia se asignan por persona, sede y meses, y mantienen el estado mensual de seguimiento.
+- El cronograma conserva recurrencia, sedes, asignaciones e historial de gestión. Las solicitudes de evidencia se asignan a uno o varios requisitos y a personas/sedes, con periodos expandidos según frecuencia.
 - El análisis normativo enlaza requisitos y normas del catálogo, con aplicabilidad y justificación por vigencia.
 
 ## Rutas
@@ -35,9 +35,22 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | GET | `/api/hseq/cronograma` | lectura | Lista actividades del cronograma |
 | POST | `/api/hseq/cronograma` | escritura | Programa actividades únicas o recurrentes |
 | PATCH | `/api/hseq/cronograma/:id` | escritura | Registra estado, ejecución, reprogramación y observaciones |
-| GET | `/api/hseq/asignaciones` | lectura | Lista solicitudes de documentos |
-| POST | `/api/hseq/asignaciones` | escritura | Crea solicitudes con destinatarios, sedes y meses |
-| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | escritura | Actualiza el estado de entrega de un responsable y mes |
+| GET | `/api/hseq/asignaciones/sugerencias` | lectura | Devuelve opciones históricas para autocompletar solicitudes y evidencias |
+| GET | `/api/hseq/asignaciones` | lectura | Lista solicitudes de documentos con ocurrencias por frecuencia |
+| POST | `/api/hseq/asignaciones` | escritura | Crea solicitudes con varios requisitos, destinatarios y frecuencia |
+| PATCH | `/api/hseq/asignaciones/seguimiento/:id` | escritura | Actualiza el estado de una ocurrencia de entrega |
+| GET | `/api/hseq/mis-actividades` | JWT + `mis-actividades:read` | Lista solo los periodos asignados al usuario interno |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia` | JWT + asignación propia | Inicia o reanuda una entrega asignada |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | JWT + asignación propia | Firma la subida privada de un archivo |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | JWT + asignación propia | Verifica tamaño y SHA-256 del soporte |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | JWT + asignación propia | Envía el periodo a revisión tras verificar al menos un archivo |
+| GET | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | JWT + asignación propia | Firma descarga temporal del soporte propio |
+| GET | `/api/conductor-portal/mis-actividades` | JWT registrado de conductor | Lista solo los periodos asignados al conductor |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia` | JWT + asignación propia | Inicia o reanuda una entrega asignada |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | JWT + asignación propia | Firma la subida privada de un archivo |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | JWT + asignación propia | Verifica tamaño y SHA-256 del soporte |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | JWT + asignación propia | Envía el periodo a revisión tras verificar al menos un archivo |
+| GET | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | JWT + asignación propia | Firma descarga temporal del soporte propio |
 | GET | `/api/hseq/normas` | lectura | Consulta el catálogo de normas |
 | POST | `/api/hseq/normas` | escritura | Agrega una norma nueva |
 | GET | `/api/hseq/analisis-normativo` | lectura | Análisis y requisitos sin analizar para una vigencia |

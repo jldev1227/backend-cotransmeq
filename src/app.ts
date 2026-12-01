@@ -29,6 +29,7 @@ import { conductoresDocumentosRoutes } from './modules/conductores-documentos/co
 import { asistenciasRoutes } from './modules/asistencias/asistencias.routes'
 import { accionesCorrectivasRoutes } from './modules/acciones-correctivas/acciones-correctivas.routes'
 import { hseqRoutes } from './modules/hseq/hseq.routes'
+import { hseqMisActividadesRoutes } from './modules/hseq/hseq-mis-actividades.routes'
 import { recargosRoutes } from './modules/recargos/recargos.routes'
 import { documentosRoutes } from './modules/documentos/documentos.routes'
 import { documentosCompartidosRoutes } from './modules/documentos/documentos-compartidos.routes'
@@ -214,6 +215,7 @@ export function buildApp() {
     app.register(induccionesRoutes, { prefix: '/api' })
     app.register(accionesCorrectivasRoutes, { prefix: '/api' })
     app.register(hseqRoutes, { prefix: '/api' })
+    app.register(hseqMisActividadesRoutes, { prefix: '/api' })
     app.register(recargosRoutes, { prefix: '/api' })
     app.register(documentosRoutes, { prefix: '/api' })
     app.register(documentosCompartidosRoutes, { prefix: '/api' })

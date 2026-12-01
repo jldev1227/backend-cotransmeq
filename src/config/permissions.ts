@@ -225,6 +225,11 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
     description: 'Diligenciar los formularios asignados a mí'
   },
 
+  'mis-actividades': {
+    full: ['administracion', 'operaciones', 'contabilidad', 'facturacion', 'talento_humano', 'hseq', 'mantenimiento'],
+    description: 'Entregar evidencias de actividades HSEQ/PESV asignadas'
+  },
+
   nomina: {
     full: ['administracion', 'talento_humano', 'facturacion'],
     description: 'Gestión de nómina'
