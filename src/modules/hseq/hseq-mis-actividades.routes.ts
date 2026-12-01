@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import jwt from 'jsonwebtoken'
-import { randomUUID } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import { prisma } from '../../config/prisma'
 import {
   computeS3ObjectSha256,
@@ -8,6 +8,7 @@ import {
   getS3UploadUrl,
   headS3Object,
   sha256HexToBase64,
+  uploadToS3,
 } from '../../config/aws'
 import { env } from '../../config/env'
 import { authMiddleware } from '../../middlewares/auth.middleware'
@@ -53,6 +54,10 @@ function fechaBogota(): string {
   }).formatToParts(new Date())
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '01'
   return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+function anioBogota(): number {
+  return Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date()))
 }
 
 function actorWhere(actor: Actor) {
@@ -236,6 +241,32 @@ async function crearTicket(actor: Actor, periodId: string, evidenceId: string, b
   return { archivo_id: file.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } }
 }
 
+/** Respaldo de la subida firmada para redes que bloquean el dominio del bucket. */
+async function cargarArchivoPorApi(actor: Actor, periodId: string, evidenceId: string, fileId: string, request: FastifyRequest) {
+  const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  asegurarPeriodoAbierto(period)
+  const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: fileId, evidencia_id: evidenceId } })
+  if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el archivo de esta entrega.')
+  if (file.estado === 'VERIFICADO') return { archivo_id: file.id, cargado: true, ya_cargado: true }
+
+  try {
+    const parte = await (request as any).file({ limits: { files: 1, fileSize: MAX_FILE_BYTES } })
+    if (!parte) fail(400, 'HSEQ_DATOS_INVALIDOS', 'Adjunta un archivo para continuar.')
+    const buffer: Buffer = await parte.toBuffer()
+    if (parte.file?.truncated || buffer.length !== file.tamano_bytes) {
+      fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'El tamaño del archivo recibido no coincide con el declarado.')
+    }
+    const checksum = createHash('sha256').update(buffer).digest('hex')
+    if (checksum !== file.checksum_sha256) fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'El archivo no coincide con su huella de integridad.')
+    await uploadToS3(file.s3_key, buffer, file.mime_type)
+    return { archivo_id: file.id, cargado: true, ya_cargado: false }
+  } catch (error: any) {
+    if (error instanceof ActivityError) throw error
+    if (error?.code === 'FST_REQ_FILE_TOO_LARGE') fail(413, 'HSEQ_ARCHIVO_DEMASIADO_GRANDE', 'El archivo supera el límite de 50 MB.')
+    throw error
+  }
+}
+
 async function confirmarArchivo(actor: Actor, periodId: string, evidenceId: string, fileId: string) {
   const { period } = await evidenciaPropia(periodId, evidenceId, actor)
   asegurarPeriodoAbierto(period)
@@ -264,6 +295,12 @@ async function confirmarArchivo(actor: Actor, periodId: string, evidenceId: stri
 
 async function finalizarEntrega(periodId: string, evidenceId: string, actor: Actor, body: any) {
   const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  /// El teléfono puede perder la respuesta después de guardar. Repetir el envío
+  /// de la misma evidencia debe confirmar el resultado y no parecer un fallo.
+  if (period.estado === 'RECIBIDA' && period.evidencia_id === evidenceId) {
+    const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+    return { ...period, archivos_verificados: count }
+  }
   asegurarPeriodoAbierto(period)
   const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
   if (!count) fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'Adjunta al menos un archivo verificado antes de enviar la actividad.')
@@ -307,7 +344,7 @@ async function portalAuth(request: FastifyRequest, reply: FastifyReply) {
 function registerSelfRoutes(app: FastifyInstance, base: string, options: Record<string, unknown>, resolveActor: (request: FastifyRequest) => Actor) {
   app.get(base, options as any, async (request, reply) => {
     const query = request.query as any
-    const vigencia = query?.vigencia == null ? undefined : Number(query.vigencia)
+    const vigencia = query?.vigencia == null ? anioBogota() : Number(query.vigencia)
     if (vigencia !== undefined && (!Number.isInteger(vigencia) || vigencia < 2000 || vigencia > 2200)) fail(400, 'HSEQ_DATOS_INVALIDOS', 'La vigencia no es válida.')
     reply.header('Cache-Control', 'no-store')
     return reply.send({ success: true, data: await listarActividades(resolveActor(request), vigencia) })
@@ -321,6 +358,12 @@ function registerSelfRoutes(app: FastifyInstance, base: string, options: Record<
   app.post(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/presign`, options as any, async (request, reply) => {
     const { seguimientoId, evidenciaId } = request.params as { seguimientoId: string; evidenciaId: string }
     const data = await crearTicket(resolveActor(request), seguimientoId, evidenciaId, request.body)
+    return reply.send({ success: true, data })
+  })
+
+  app.put(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId, archivoId } = request.params as { seguimientoId: string; evidenciaId: string; archivoId: string }
+    const data = await cargarArchivoPorApi(resolveActor(request), seguimientoId, evidenciaId, archivoId, request)
     return reply.send({ success: true, data })
   })
 

@@ -1,8 +1,9 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 
-# Install OpenSSL and other dependencies required for Prisma
-RUN apk add --no-cache openssl libc6-compat
+# argon2 usa un binario nativo. Si GitHub rechaza temporalmente el binario
+# precompilado, node-pre-gyp necesita poder compilarlo desde fuente.
+RUN apk add --no-cache openssl libc6-compat python3 make g++
 
 # Copy package files
 COPY package.json package-lock.json* ./
@@ -38,6 +39,7 @@ WORKDIR /app
 RUN apk add --no-cache \
     openssl \
     libc6-compat \
+    libstdc++ \
     chromium \
     nss \
     freetype \
@@ -67,8 +69,11 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # Copy built application
 COPY --from=builder /app/dist ./dist
 
-# Install only production dependencies
-RUN npm ci --only=production || npm install --production
+# Instala dependencias nativas con toolchain temporal: no dependemos de que el
+# enlace precompilado de argon2 de GitHub esté disponible durante el despliegue.
+RUN apk add --no-cache --virtual .native-build-deps python3 make g++ \
+  && npm ci --omit=dev \
+  && apk del .native-build-deps
 
 EXPOSE 4000
 
