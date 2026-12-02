@@ -2,7 +2,7 @@
 
 `/api/hseq` · código en [`src/modules/hseq/`](../../src/modules/hseq/)
 
-La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. Las lecturas requieren `acciones-correctivas:read` y las escrituras `acciones-correctivas:full`. Perfil, requisitos locales, evidencias y archivos pertenecen a la base/bucket independiente de cada empresa. El seed carga definiciones estáticas del HTML de referencia; no importa nombres, valores, adjuntos ni historiales operativos de ese archivo.
+La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. Las lecturas requieren `plan-trabajo:read` y las escrituras `plan-trabajo:full`. Perfil, requisitos locales, evidencias y archivos pertenecen a la base/bucket independiente de cada empresa. El seed carga definiciones estáticas del HTML de referencia; no importa nombres, valores, adjuntos ni historiales operativos de ese archivo.
 
 ## Relaciones de datos
 
@@ -38,7 +38,7 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | GET | `/api/hseq/asignaciones/sugerencias` | lectura | Devuelve opciones históricas para autocompletar solicitudes y evidencias |
 | GET | `/api/hseq/asignaciones` | lectura | Lista solicitudes de documentos con ocurrencias por frecuencia |
 | POST | `/api/hseq/asignaciones` | escritura | Crea solicitudes con varios requisitos, destinatarios y frecuencia |
-| PATCH | `/api/hseq/asignaciones/seguimiento/:id` | escritura | Actualiza el estado de una ocurrencia de entrega |
+| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | escritura | Actualiza el estado de una ocurrencia de entrega |
 | GET | `/api/hseq/mis-actividades` | JWT + `mis-actividades:read` | Lista solo los periodos asignados al usuario interno |
 | POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia` | JWT + asignación propia | Inicia o reanuda una entrega asignada |
 | POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | JWT + asignación propia | Firma la subida privada de un archivo |
@@ -70,3 +70,27 @@ La migración `20261129180000_centro_evidencias_normalizado` normaliza los ítem
 La baja de tablas elimina también el inventario de adjuntos legacy en la base, pero no borra objetos del bucket S3. Si se requiere retirar esos archivos físicos, identifica y depura su prefijo por separado después de validar el destino y el respaldo.
 
 En cada base por separado, confirma el destino, toma el respaldo requerido y aplica manualmente la SQL en transacción de acuerdo con [AGENTS.md](../../AGENTS.md); no uses `prisma migrate deploy`. Después registra la migración y ejecuta `npm run hseq:catalogo` contra esa base. El seed es idempotente: define el catálogo base y no crea valores operativos.
+
+## Gestión de asignaciones y evidencias (diciembre 2026)
+
+| Método | Ruta | Permiso | Función |
+|---|---|---|---|
+| PATCH | `/api/hseq/asignaciones/:id` | `plan-trabajo:full` | Edita actividad, requisitos y destinatarios; conserva entregas |
+| GET | `/api/hseq/evidencias/:id/detalle` | `plan-trabajo:read` | Archivos verificados con enlaces temporales de vista previa y descarga e historial |
+| PATCH | `/api/hseq/archivos/:id/metadatos` | `plan-trabajo:full` | Fecha documental verificada manualmente y descripción corta |
+| GET | `/api/hseq/exportar.zip` | `plan-trabajo:read` | ZIP de archivos verificados; requiere `vigencia`; admite `evidencia_id` |
+
+El permiso PESV es independiente de Acciones correctivas. Administración y HSEQ mantienen acceso completo; las demás áreas administrativas necesitan una delegación personal explícita `plan-trabajo:read`. `Mis actividades` conserva su propio permiso y comprueba el destinatario por identidad del token.
+
+Las asignaciones con entregas no permiten cambiar frecuencia o vigencia: se crea otra asignación para el nuevo calendario. Retirar un destinatario usa `retirado_at`; sus entregas permanecen consultables en el dashboard. Los periodos pendientes reprogramados utilizan `archivado_at`. La revisión sincroniza evidencia y seguimiento en transacción; solicitar ajuste exige observación. Las notificaciones se guardan antes de emitirlas al socket. Una entrega repetida confirma el resultado y no duplica la notificación de revisión.
+
+El ZIP conserva la extensión original y aplica `AAAA-MM-DD, Descripción Corta.ext`. La fecha proviene exclusivamente de `fecha_documento`, confirmada manualmente; si falta usa `Sin fecha verificada`. El nombre original y la clave S3 permanecen intactos. Los nombres repetidos reciben un consecutivo.
+
+Aplicar antes del despliegue `20261202120000_hseq_gestion_evidencias`. Es aditiva y migra los overrides que tenían Acciones correctivas a la nueva clave PESV. No concede permisos a cuentas identificadas solo por nombre.
+
+Validación aislada: `npx vitest run --config vitest.hseq.config.ts` (Prisma y S3 simulados; no accede a producción).
+
+| PUT | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `mis-actividades` + propietario | Respaldo multipart de subida para redes que bloquean S3 |
+| PUT | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | Token del portal + propietario | Respaldo multipart de subida para redes que bloquean S3 |
+
+| DELETE | `/api/hseq/asignaciones/:id` | `plan-trabajo:full` | Retira lógicamente una asignación sin eliminar entregas, archivos o seguimientos |

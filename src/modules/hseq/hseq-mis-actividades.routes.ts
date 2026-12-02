@@ -1,3 +1,4 @@
+import { notificarEntrega } from './hseq-gestion.routes'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import jwt from 'jsonwebtoken'
 import { createHash, randomUUID } from 'crypto'
@@ -67,7 +68,7 @@ function actorWhere(actor: Actor) {
 /** Busca el periodo bajo su propio destinatario para impedir IDs de otra persona. */
 async function periodoPropio(id: string, actor: Actor) {
   const period = await db.hseq_asignacion_seguimiento.findFirst({
-    where: { id, ...actorWhere(actor), destinatario: { ...actorWhere(actor).destinatario, asignacion: { deleted_at: null } } },
+    where: { id, archivado_at: null, ...actorWhere(actor), destinatario: { ...actorWhere(actor).destinatario, retirado_at: null, asignacion: { deleted_at: null } } },
     include: {
       destinatario: {
         include: {
@@ -99,9 +100,9 @@ function asegurarPeriodoAbierto(period: any) {
 function incluirActividades(vigencia?: number) {
   return {
     where: {
-      ...(vigencia ? { vigencia } : {}),
+      ...(vigencia ? { vigencia } : {}), archivado_at: null,
       destinatario: {
-        asignacion: { deleted_at: null },
+        retirado_at: null, asignacion: { deleted_at: null },
       },
     },
     include: {
@@ -133,7 +134,7 @@ function incluirActividades(vigencia?: number) {
 async function listarActividades(actor: Actor, vigencia?: number) {
   const destinatarios = await db.hseq_asignacion_destinatario.findMany({
     where: {
-      destinatario_tipo: actor.kind,
+      destinatario_tipo: actor.kind, retirado_at: null,
       destinatario_id: actor.id,
       asignacion: { deleted_at: null },
     },
@@ -212,7 +213,7 @@ async function iniciarEntrega(periodId: string, actor: Actor, observacion?: unkn
     if (recipient.sede_id) {
       await tx.hseq_evidencia_sede.create({ data: { evidencia_id: created.id, sede_id: recipient.sede_id } })
     }
-    await tx.hseq_asignacion_seguimiento.update({ where: { id: period.id }, data: { evidencia_id: created.id } })
+    await tx.hseq_asignacion_seguimiento.update({ where: { id: period.id }, data: { evidencia_id: created.id, ...(period.estado === 'REQUIERE_AJUSTE' ? { estado: 'SOLICITADA' } : {}) } })
     await tx.hseq_auditoria.create({ data: {
       entidad: 'ASIGNACION_SEGUIMIENTO', entidad_id: period.id, accion: 'INICIAR_ENTREGA', actor_id: actor.id,
       antes: { estado: period.estado, evidencia_id: period.evidencia_id }, despues: { evidencia_id: created.id },
@@ -299,6 +300,7 @@ async function finalizarEntrega(periodId: string, evidenceId: string, actor: Act
   /// de la misma evidencia debe confirmar el resultado y no parecer un fallo.
   if (period.estado === 'RECIBIDA' && period.evidencia_id === evidenceId) {
     const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+    await notificarEntrega(period)
     return { ...period, archivos_verificados: count }
   }
   asegurarPeriodoAbierto(period)
@@ -316,6 +318,7 @@ async function finalizarEntrega(periodId: string, evidenceId: string, actor: Act
     } })
     return next
   })
+  await notificarEntrega(updated)
   return { ...updated, archivos_verificados: count }
 }
 

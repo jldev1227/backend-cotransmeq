@@ -101,7 +101,7 @@ export function requirePermission(moduleId: string, requiredLevel: AccessLevel =
       /// `warn` también la dejara pasar, la pantalla de permisos mentiría —
       /// diría «restringido» y el usuario entraría igual. Por eso se aplica
       /// siempre, en los dos modos.
-      if (modo === 'warn' && !rutasOverride) {
+      if (modo === 'warn' && !rutasOverride && moduleId !== 'plan-trabajo') {
         registrarRechazo({
           moduleId,
           requiredLevel,

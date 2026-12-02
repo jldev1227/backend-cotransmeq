@@ -1,3 +1,4 @@
+import { hseqGestionRoutes, notificarRevision, sincronizarRevision } from './hseq-gestion.routes'
 import { FastifyInstance, FastifyRequest } from 'fastify'
 import { randomUUID } from 'crypto'
 import { authMiddleware } from '../../middlewares/auth.middleware'
@@ -83,14 +84,16 @@ function generarFechas(inicio: Date, fin: Date, periodicidad: string): Date[] {
 }
 
 export async function hseqRoutes(app: FastifyInstance) {
+  await hseqGestionRoutes(app)
+
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof HseqError) return reply.status(error.statusCode).send({ success: false, code: error.code, message: error.message })
     app.log.error({ err: error }, 'Error inesperado en el Centro de evidencias')
     return reply.status(500).send({ success: false, code: 'HSEQ_ERROR_INTERNO', message: 'No fue posible procesar la solicitud HSEQ.' })
   })
   app.addHook('onRequest', authMiddleware)
-  const leer = requirePermission('acciones-correctivas', 'read')
-  const escribir = requirePermission('acciones-correctivas', 'full')
+  const leer = requirePermission('plan-trabajo', 'read')
+  const escribir = requirePermission('plan-trabajo', 'full')
 
   app.get('/hseq/generalidades', { preHandler: leer }, async (_request, reply) => {
     const perfil = await db.hseq_generalidades.upsert({ where: { id: 'empresa' }, create: { id: 'empresa' }, update: {} })
@@ -133,7 +136,7 @@ export async function hseqRoutes(app: FastifyInstance) {
   app.get('/hseq/responsables', { preHandler: leer }, async (_request, reply) => {
     const [usuarios, conductores] = await Promise.all([
       db.usuarios.findMany({ where: { activo: true }, select: { id: true, nombre: true, correo: true, telefono: true, area: true, cargo: true }, orderBy: { nombre: 'asc' }, take: 500 }),
-      db.conductores.findMany({ where: { mostrar_auditoria: true, estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null }, select: { id: true, nombre: true, apellido: true, email: true, telefono: true, sede_trabajo: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }], take: 1000 }),
+      db.conductores.findMany({ where: { estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null }, select: { id: true, nombre: true, apellido: true, email: true, telefono: true, sede_trabajo: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }], take: 1000 }),
     ])
     return reply.send({ success: true, data: { usuarios, conductores } })
   })
@@ -293,11 +296,17 @@ export async function hseqRoutes(app: FastifyInstance) {
     if (!ESTADOS_VINCULO.includes(veredicto)) fail('El veredicto de ese ítem no es válido.')
     const link = await db.hseq_evidencia_requisito.findFirst({ where: { id: request.params.linkId, evidencia_id: request.params.id } })
     if (!link) fail('No se encontró la relación de evidencia con el requisito.', 404)
-    const updated = await db.hseq_evidencia_requisito.update({ where: { id: link.id }, data: { veredicto, observacion: body.observacion ? String(body.observacion) : null, revisado_por_id: actor(request), revisado_at: new Date() } })
-    const links = await db.hseq_evidencia_requisito.findMany({ where: { evidencia_id: link.evidencia_id }, select: { veredicto: true } })
-    const estado = links.some((item: any) => item.veredicto === 'REQUIERE_AJUSTE') ? 'REQUIERE_AJUSTE' : links.length && links.every((item: any) => item.veredicto === 'CUMPLE' || item.veredicto === 'NO_APLICA') ? 'APROBADA' : 'CARGADA'
-    await db.hseq_evidencia.update({ where: { id: link.evidencia_id }, data: { estado, revisado_por_id: actor(request), revisado_at: new Date() } })
-    await audit('EVIDENCIA', link.evidencia_id, 'VEREDICTO_ITEM', actor(request), { veredicto: link.veredicto }, { veredicto, observacion: updated.observacion })
+    if (veredicto === 'REQUIERE_AJUSTE' && !String(body.observacion ?? '').trim()) fail('Escribe el motivo de la solicitud de ajuste.')
+    const updated = await db.$transaction(async (tx: any) => {
+      const row = await tx.hseq_evidencia_requisito.update({ where: { id: link.id }, data: { veredicto, observacion: body.observacion || null, revisado_por_id: actor(request), revisado_at: new Date() } })
+      const links = await tx.hseq_evidencia_requisito.findMany({ where: { evidencia_id: link.evidencia_id } })
+      const estado = links.some((item: any) => item.veredicto === 'REQUIERE_AJUSTE') ? 'REQUIERE_AJUSTE' : links.every((item: any) => ['CUMPLE','NO_APLICA'].includes(item.veredicto)) ? 'APROBADA' : 'CARGADA'
+      const motivo = links.filter((item: any) => item.veredicto === 'REQUIERE_AJUSTE').map((item: any) => item.observacion).filter(Boolean).join('; ') || body.observacion || null
+      await sincronizarRevision(tx, link.evidencia_id, estado, motivo, actor(request), false)
+      await tx.hseq_auditoria.create({ data: { entidad: 'EVIDENCIA', entidad_id: link.evidencia_id, accion: 'VEREDICTO_ITEM', actor_id: actor(request), antes: { veredicto: link.veredicto }, despues: { veredicto, observacion: row.observacion } } })
+      return row
+    })
+    await notificarRevision(link.evidencia_id)
     return reply.send({ success: true, data: updated })
   })
 
@@ -307,7 +316,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     if (!['APROBADA', 'REQUIERE_AJUSTE'].includes(estado)) fail('Selecciona aprobar o solicitar ajustes.')
     const actual = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null } })
     if (!actual) fail('No se encontró la evidencia.', 404)
-    const actualizada = await db.hseq_evidencia.update({ where: { id: actual.id }, data: { estado, observacion_revision: body.observacion ? String(body.observacion) : null, revisado_por_id: actor(request), revisado_at: new Date() } })
+    await db.$transaction(async (tx: any) => sincronizarRevision(tx, actual.id, estado, body.observacion || null, actor(request)))
+    const actualizada = await db.hseq_evidencia.findUnique({ where: { id: actual.id } })
+    await notificarRevision(actual.id)
     await audit('EVIDENCIA', actual.id, 'REVISAR', actor(request), { estado: actual.estado }, { estado, observacion: actualizada.observacion_revision })
     return reply.send({ success: true, data: actualizada })
   })
@@ -452,6 +463,7 @@ export async function hseqRoutes(app: FastifyInstance) {
           include: {
             sede: true,
             seguimientos: {
+              where: { archivado_at: null },
               include: {
                 evidencia: {
                   select: {
@@ -498,7 +510,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     const idsConductores = [...new Set(destinatarios.filter((r: any) => r.tipo === 'CONDUCTOR').map((r: any) => String(r.id)))]
     const [usuariosCount, conductoresCount] = await Promise.all([
       idsUsuarios.length ? db.usuarios.count({ where: { id: { in: idsUsuarios }, activo: true } }) : 0,
-      idsConductores.length ? db.conductores.count({ where: { id: { in: idsConductores }, mostrar_auditoria: true, estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null } }) : 0,
+      idsConductores.length ? db.conductores.count({ where: { id: { in: idsConductores }, estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null } }) : 0,
     ])
     if (usuariosCount !== idsUsuarios.length || conductoresCount !== idsConductores.length) fail('Una persona seleccionada ya no está activa o no existe.')
     const sedesPorDestinatario = (recipient: any) => Array.isArray(recipient.sede_ids) ? recipient.sede_ids.map(String) : recipient.sede_id ? [String(recipient.sede_id)] : sedesIds
@@ -555,9 +567,13 @@ export async function hseqRoutes(app: FastifyInstance) {
   app.patch('/hseq/asignaciones/:id/seguimientos/:seguimientoId', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string; seguimientoId: string } }>, reply) => {
     const body = request.body as any
     const estado = String(body.estado ?? '')
+    if (estado === 'REQUIERE_AJUSTE' && !String(body.observacion ?? '').trim()) fail('Escribe el motivo de la solicitud de ajuste.')
     if (!['PENDIENTE', 'SOLICITADA', 'RECIBIDA', 'POR_REVISAR', 'APROBADA', 'REQUIERE_AJUSTE', 'NO_APLICA'].includes(estado)) fail('El estado de seguimiento no es válido.')
     const actual = await db.hseq_asignacion_seguimiento.findFirst({ where: { id: request.params.seguimientoId, destinatario: { asignacion_id: request.params.id } } })
     if (!actual) fail('No se encontró el periodo asignado.', 404)
+    if (actual.archivado_at) fail('Este periodo fue archivado y no admite cambios.')
+    const destinatarioActual = await db.hseq_asignacion_destinatario.findUnique({ where: { id: actual.destinatario_id } })
+    if (destinatarioActual?.retirado_at) fail('Este destinatario fue retirado de la asignación.')
     const updated = await db.$transaction(async (tx: any) => {
       const seguimiento = await tx.hseq_asignacion_seguimiento.update({ where: { id: actual.id }, data: {
         estado, fecha_entrega: body.fecha_entrega ? new Date(body.fecha_entrega) : ['RECIBIDA', 'APROBADA'].includes(estado) ? new Date() : null,
@@ -565,10 +581,11 @@ export async function hseqRoutes(app: FastifyInstance) {
         observacion: body.observacion === undefined ? actual.observacion : body.observacion ? String(body.observacion) : null,
       } })
       if (actual.evidencia_id && ['APROBADA', 'REQUIERE_AJUSTE'].includes(estado)) {
-        await tx.hseq_evidencia.update({ where: { id: actual.evidencia_id }, data: { estado, observacion_revision: seguimiento.observacion, revisado_por_id: actor(request), revisado_at: new Date() } })
+        await sincronizarRevision(tx, actual.evidencia_id, estado, seguimiento.observacion, actor(request))
       }
       return seguimiento
     })
+    if (actual.evidencia_id) await notificarRevision(actual.evidencia_id)
     await audit('ASIGNACION', request.params.id, 'ACTUALIZAR_SEGUIMIENTO', actor(request), { estado: actual.estado }, { estado, vigencia: actual.vigencia, mes: actual.mes })
     return reply.send({ success: true, data: updated })
   })

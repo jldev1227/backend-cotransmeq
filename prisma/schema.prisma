@@ -6946,6 +6946,9 @@ model hseq_evidencia_archivo {
   evidencia hseq_evidencia @relation(fields: [evidencia_id], references: [id], onDelete: Cascade)
 
   @@index([evidencia_id, estado])
+  fecha_documento DateTime? @db.Date
+  descripcion_corta String? @db.VarChar(200)
+
 }
 
 model hseq_indicador {
@@ -7160,6 +7163,8 @@ model hseq_asignacion_destinatario {
 
   @@index([destinatario_tipo, destinatario_id])
   @@index([sede_id])
+  retirado_at DateTime? @db.Timestamptz(6)
+
 }
 
 model hseq_asignacion_seguimiento {
@@ -7182,6 +7187,8 @@ model hseq_asignacion_seguimiento {
 
   @@unique([destinatario_id, vigencia, periodo_numero], map: "hseq_asignacion_seguimiento_destinatario_vigencia_periodo_key")
   @@index([vigencia, periodo_numero, estado], map: "hseq_asignacion_seguimiento_estado_idx")
+  archivado_at DateTime? @db.Timestamptz(6)
+
 }
 
 model hseq_norma {
