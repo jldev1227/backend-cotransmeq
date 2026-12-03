@@ -61,6 +61,57 @@ function anioBogota(): number {
   return Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date()))
 }
 
+const ESTADOS_PENDIENTES = new Set(['PENDIENTE', 'SOLICITADA', 'REQUIERE_AJUSTE'])
+
+function diaISO(value: unknown): string | null {
+  if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10)
+  const match = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})/)
+  return match?.[1] ?? null
+}
+
+function fechasPeriodoFallback(period: any, frecuencia: string | null | undefined): [string | null, string | null] {
+  const year = Number(period.vigencia)
+  if (!Number.isInteger(year) || year < 1) return [null, null]
+  const numero = Math.max(1, Number(period.periodo_numero) || 1)
+  const iso = (date: Date) => date.toISOString().slice(0, 10)
+  const inicioAnio = new Date(Date.UTC(year, 0, 1))
+  const finAnio = new Date(Date.UTC(year, 11, 31))
+
+  if (frecuencia === 'UNICA' || frecuencia === 'ANUAL') return [iso(inicioAnio), iso(finAnio)]
+  if (frecuencia === 'DIARIA' || frecuencia === 'SEMANAL') {
+    const paso = frecuencia === 'DIARIA' ? 1 : 7
+    const desde = new Date(Date.UTC(year, 0, 1 + (numero - 1) * paso))
+    const hasta = new Date(Math.min(finAnio.getTime(), desde.getTime() + (paso - 1) * 86400000))
+    return [iso(desde), iso(hasta)]
+  }
+
+  const month = Number(period.mes)
+  if (frecuencia === 'QUINCENAL') {
+    const mes = Number.isInteger(month) && month >= 1 && month <= 12 ? month : Math.ceil(numero / 2)
+    const segundaQuincena = numero % 2 === 0
+    const ultimoDia = new Date(Date.UTC(year, mes, 0)).getUTCDate()
+    return [iso(new Date(Date.UTC(year, mes - 1, segundaQuincena ? 16 : 1))), iso(new Date(Date.UTC(year, mes - 1, segundaQuincena ? ultimoDia : 15)))]
+  }
+
+  const span = frecuencia === 'BIMESTRAL' ? 2 : frecuencia === 'TRIMESTRAL' ? 3 : frecuencia === 'SEMESTRAL' ? 6 : 1
+  const mesInicio = Number.isInteger(month) && month >= 1 && month <= 12 ? month : (numero - 1) * span + 1
+  const mesFin = Math.min(12, mesInicio + span - 1)
+  const ultimoDia = new Date(Date.UTC(year, mesFin, 0)).getUTCDate()
+  return [iso(new Date(Date.UTC(year, mesInicio - 1, 1))), iso(new Date(Date.UTC(year, mesFin - 1, ultimoDia)))]
+}
+
+/** Evita mostrar periodos futuros y conserva los periodos vencidos que aún requieren entrega. */
+function periodoVisible(period: any, frecuencia: string | null | undefined, hoy: string): boolean {
+  const [inicioFallback, finFallback] = fechasPeriodoFallback(period, frecuencia)
+  const desde = diaISO(period.periodo_desde) ?? inicioFallback
+  const hasta = diaISO(period.periodo_hasta) ?? finFallback
+
+  // Si una fila antigua no permite inferir sus fechas, no ocultamos su acceso.
+  if (!desde) return true
+  if (desde > hoy) return false
+  return !(hasta && hasta < hoy) || ESTADOS_PENDIENTES.has(String(period.estado))
+}
+
 function actorWhere(actor: Actor) {
   return { destinatario: { destinatario_tipo: actor.kind, destinatario_id: actor.id } }
 }
@@ -132,6 +183,7 @@ function incluirActividades(vigencia?: number) {
 }
 
 async function listarActividades(actor: Actor, vigencia?: number) {
+  const hoy = fechaBogota()
   const destinatarios = await db.hseq_asignacion_destinatario.findMany({
     where: {
       destinatario_tipo: actor.kind, retirado_at: null,
@@ -145,7 +197,9 @@ async function listarActividades(actor: Actor, vigencia?: number) {
     },
     orderBy: { created_at: 'desc' },
   })
-  return destinatarios.flatMap((recipient: any) => recipient.seguimientos.map((period: any) => ({
+  return destinatarios.flatMap((recipient: any) => recipient.seguimientos
+    .filter((period: any) => periodoVisible(period, recipient.asignacion.frecuencia, hoy))
+    .map((period: any) => ({
     id: period.id,
     vigencia: period.vigencia,
     mes: period.mes,
@@ -175,7 +229,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
       requisitos: (recipient.asignacion.requisitos ?? []).map((link: any) => link.requisito),
       frecuencia: recipient.asignacion.frecuencia,
     },
-  })))
+    })))
 }
 
 async function iniciarEntrega(periodId: string, actor: Actor, observacion?: unknown) {
@@ -402,4 +456,36 @@ export async function hseqMisActividadesRoutes(app: FastifyInstance) {
   const conductor = { onRequest: portalAuth }
   registerSelfRoutes(app, '/hseq/mis-actividades', usuario, actorAdmin)
   registerSelfRoutes(app, '/conductor-portal/mis-actividades', conductor, actorPortal)
+
+  app.get('/conductor-portal/divulgaciones', conductor as any, async (request, reply) => {
+    const who = actorPortal(request)
+    const assigned = await db.hseq_divulgacion_destinatario.findMany({
+      where: { destinatario_tipo: who.kind, destinatario_id: who.id, divulgacion: { estado: 'PUBLICADA', deleted_at: null } },
+      include: { divulgacion: { include: { archivos: { where: { estado: 'VERIFICADO' }, orderBy: { created_at: 'asc' } } } } },
+      orderBy: { asignado_at: 'desc' },
+    })
+    const data = assigned.map((row: any) => ({
+      id: row.divulgacion.id, titulo: row.divulgacion.titulo, resumen: row.divulgacion.resumen, contenido: row.divulgacion.contenido,
+      vigencia: row.divulgacion.vigencia, publicado_at: row.divulgacion.publicado_at, leido_at: row.leido_at,
+	  archivos: row.divulgacion.archivos.map((file: any) => ({ id: file.id, nombre_archivo: file.nombre_archivo, mime_type: file.mime_type, tamano_bytes: file.tamano_bytes })),
+	}))
+    return reply.send({ success: true, data })
+  })
+
+  app.post('/conductor-portal/divulgaciones/:id/leida', conductor as any, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const who = actorPortal(request)
+    const row = await db.hseq_divulgacion_destinatario.findFirst({ where: { divulgacion_id: request.params.id, destinatario_tipo: who.kind, destinatario_id: who.id, divulgacion: { estado: 'PUBLICADA', deleted_at: null } } })
+    if (!row) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró esta divulgación.')
+    const updated = row.leido_at ? row : await db.hseq_divulgacion_destinatario.update({ where: { id: row.id }, data: { leido_at: new Date() } })
+    return reply.send({ success: true, data: { divulgacion_id: request.params.id, leido_at: updated.leido_at } })
+  })
+
+  app.get('/conductor-portal/divulgaciones/:id/archivos/:archivoId/descargar', conductor as any, async (request: FastifyRequest<{ Params: { id: string; archivoId: string } }>, reply) => {
+    const who = actorPortal(request)
+    const assigned = await db.hseq_divulgacion_destinatario.findFirst({ where: { divulgacion_id: request.params.id, destinatario_tipo: who.kind, destinatario_id: who.id, divulgacion: { estado: 'PUBLICADA', deleted_at: null } }, select: { id: true } })
+    if (!assigned) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró esta divulgación.')
+    const file = await db.hseq_divulgacion_archivo.findFirst({ where: { id: request.params.archivoId, divulgacion_id: request.params.id, estado: 'VERIFICADO' } })
+    if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el adjunto.')
+    return reply.send({ success: true, data: { url: await getS3DownloadUrl(file.s3_key, file.nombre_archivo) } })
+  })
 }

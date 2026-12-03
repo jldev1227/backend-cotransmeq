@@ -641,6 +641,101 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: analisis })
   })
 
+  app.get('/hseq/divulgaciones', { preHandler: leer }, async (request, reply) => {
+    const vigencia = Number((request.query as any)?.vigencia) || new Date().getFullYear()
+    const data = await db.hseq_divulgacion.findMany({
+      where: { vigencia, deleted_at: null }, orderBy: { created_at: 'desc' },
+      include: { archivos: { where: { estado: 'VERIFICADO' }, orderBy: { created_at: 'asc' } }, destinatarios: { orderBy: { destinatario_nombre: 'asc' } } },
+    })
+    return reply.send({ success: true, data: data.map((row: any) => ({ ...row, total_destinatarios: row.destinatarios.length, total_leidos: row.destinatarios.filter((recipient: any) => recipient.leido_at).length })) })
+  })
+
+  app.post('/hseq/divulgaciones', { preHandler: escribir }, async (request, reply) => {
+    const body = request.body as any
+    const titulo = String(body?.titulo ?? '').trim()
+    const vigencia = Number(body?.vigencia) || new Date().getFullYear()
+    if (!titulo) fail('Escribe un título para la divulgación.')
+    const ids = [...new Set((Array.isArray(body?.destinatario_ids) ? body.destinatario_ids : []).map(String).filter(Boolean))]
+    const recipientWhere = { estado: { notIn: ESTADOS_CONDUCTOR_ASIGNABLES }, deleted_at: null }
+    const recipients = body?.todos_conductores
+      ? await db.conductores.findMany({ where: recipientWhere, select: { id: true, nombre: true, apellido: true, sede_trabajo: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }] })
+      : ids.length ? await db.conductores.findMany({ where: { ...recipientWhere, id: { in: ids } }, select: { id: true, nombre: true, apellido: true, sede_trabajo: true } }) : []
+    if (!recipients.length) fail('Selecciona uno o más conductores para la divulgación.')
+    const data = await db.hseq_divulgacion.create({ data: {
+      titulo: titulo.slice(0, 180), resumen: body.resumen == null ? null : String(body.resumen).trim().slice(0, 500),
+      contenido: body.contenido == null ? null : String(body.contenido).trim(), vigencia, estado: 'BORRADOR', creado_por_id: actor(request),
+      destinatarios: { create: recipients.map((person: any) => ({ destinatario_tipo: 'CONDUCTOR', destinatario_id: person.id, destinatario_nombre: `${person.nombre} ${person.apellido ?? ''}`.trim(), sede_nombre: person.sede_trabajo || null })) },
+    }, include: { archivos: true, destinatarios: true } })
+    await audit('DIVULGACION', data.id, 'CREAR', actor(request), undefined, { titulo: data.titulo, destinatarios: recipients.length })
+    return reply.status(201).send({ success: true, data })
+  })
+
+  app.post('/hseq/divulgaciones/:id/archivos/presign', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const disclosure = await db.hseq_divulgacion.findFirst({ where: { id: request.params.id, deleted_at: null, estado: 'BORRADOR' }, select: { id: true } })
+    if (!disclosure) fail('Solo se pueden adjuntar archivos a una divulgación en borrador.', 404)
+    const body = request.body as any
+    const name = cleanFileName(body?.nombre_archivo)
+    const mime = String(body?.mime_type ?? 'application/octet-stream').slice(0, 255)
+    const size = Number(body?.tamano_bytes)
+    const checksum = String(body?.checksum_sha256 ?? '').toLowerCase()
+    if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) fail('El archivo debe pesar entre 1 byte y 50 MB.')
+    if (!/^[0-9a-f]{64}$/.test(checksum)) fail('El SHA-256 del archivo no tiene un formato válido.')
+    const key = `hseq/divulgaciones/${disclosure.id}/${randomUUID()}-${name}`
+    const checksumBase64 = sha256HexToBase64(checksum)
+    const url = await getS3UploadUrl(key, mime, size, checksumBase64)
+    const file = await db.hseq_divulgacion_archivo.create({ data: { divulgacion_id: disclosure.id, s3_key: key, nombre_archivo: name, mime_type: mime, tamano_bytes: size, checksum_sha256: checksum, estado: 'PENDIENTE' } })
+    return reply.send({ success: true, data: { archivo_id: file.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } } })
+  })
+
+  app.post('/hseq/divulgaciones/archivos/:id/confirmar', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const file = await db.hseq_divulgacion_archivo.findFirst({ where: { id: request.params.id, divulgacion: { deleted_at: null, estado: 'BORRADOR' } } })
+    if (!file) fail('No se encontró el adjunto pendiente.', 404)
+    if (file.estado === 'VERIFICADO') return reply.send({ success: true, data: file })
+    const metadata = await headS3Object(file.s3_key)
+    if (!metadata || metadata.contentLength !== Number(file.tamano_bytes)) {
+      await db.hseq_divulgacion_archivo.update({ where: { id: file.id }, data: { estado: 'FALLIDO' } })
+      fail('El archivo no está completo en el almacenamiento privado.', 422)
+    }
+    const checksum = metadata.checksumSha256 ? Buffer.from(metadata.checksumSha256, 'base64').toString('hex') : (await computeS3ObjectSha256(file.s3_key, Number(file.tamano_bytes)))?.sha256Hex
+    if (checksum !== file.checksum_sha256) {
+      await db.hseq_divulgacion_archivo.update({ where: { id: file.id }, data: { estado: 'FALLIDO' } })
+      fail('El archivo no superó la verificación de integridad.', 422)
+    }
+    const verified = await db.hseq_divulgacion_archivo.update({ where: { id: file.id }, data: { estado: 'VERIFICADO', verificado_at: new Date() } })
+    return reply.send({ success: true, data: verified })
+  })
+
+  app.get('/hseq/divulgaciones/:id/archivos/:archivoId/descargar', { preHandler: leer }, async (request: FastifyRequest<{ Params: { id: string; archivoId: string } }>, reply) => {
+    const file = await db.hseq_divulgacion_archivo.findFirst({ where: { id: request.params.archivoId, divulgacion_id: request.params.id, estado: 'VERIFICADO', divulgacion: { deleted_at: null } } })
+    if (!file) fail('No se encontró el adjunto verificado.', 404)
+    return reply.send({ success: true, data: { url: await getS3DownloadUrl(file.s3_key, file.nombre_archivo) } })
+  })
+
+  app.post('/hseq/divulgaciones/:id/publicar', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const current = await db.hseq_divulgacion.findFirst({ where: { id: request.params.id, deleted_at: null }, include: { archivos: { where: { estado: 'VERIFICADO' } }, destinatarios: true } })
+    if (!current) fail('No se encontró la divulgación.', 404)
+    if (current.estado !== 'BORRADOR') fail('La divulgación ya fue publicada o cerrada.')
+    if (!current.destinatarios.length) fail('La divulgación no tiene destinatarios.')
+    if (!String(current.contenido ?? '').trim() && !current.archivos.length) fail('Agrega contenido o al menos un archivo antes de publicar.')
+    const data = await db.hseq_divulgacion.update({ where: { id: current.id }, data: { estado: 'PUBLICADA', publicado_at: new Date() }, include: { destinatarios: true, archivos: { where: { estado: 'VERIFICADO' } } } })
+    for (const recipient of data.destinatarios) {
+      if (recipient.destinatario_tipo !== 'CONDUCTOR') continue
+      const notification = await db.conductor_notification.create({ data: { conductor_id: recipient.destinatario_id, tipo: 'HSEQ_DIVULGACION_NUEVA', titulo: 'Nueva divulgación HSEQ', cuerpo: data.titulo, datos: { divulgacion_id: data.id, route: '/divulgaciones', mobile_route: `/divulgaciones?id=${data.id}` } } })
+      emitirAvisoConductor(recipient.destinatario_id, { ...notification, created_at: notification.created_at.toISOString() })
+      await db.hseq_divulgacion_destinatario.update({ where: { id: recipient.id }, data: { notificado_at: new Date() } })
+    }
+    await audit('DIVULGACION', data.id, 'PUBLICAR', actor(request), { estado: current.estado }, { estado: data.estado, destinatarios: data.destinatarios.length })
+    return reply.send({ success: true, data })
+  })
+
+  app.post('/hseq/divulgaciones/:id/cerrar', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const current = await db.hseq_divulgacion.findFirst({ where: { id: request.params.id, deleted_at: null } })
+    if (!current) fail('No se encontró la divulgación.', 404)
+    const data = await db.hseq_divulgacion.update({ where: { id: current.id }, data: { estado: 'CERRADA' } })
+    await audit('DIVULGACION', data.id, 'CERRAR', actor(request), { estado: current.estado }, { estado: data.estado })
+    return reply.send({ success: true, data })
+  })
+
   app.get('/hseq/auditoria', { preHandler: leer }, async (request, reply) => {
     const vigencia = Number((request.query as any)?.vigencia) || new Date().getFullYear()
     const desde = new Date(`${vigencia}-01-01T00:00:00.000Z`)

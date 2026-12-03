@@ -9,7 +9,7 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 - Cada requisito tiene ítems de evidencia esperada normalizados y relaciones explícitas con normas y sus referencias. Un registro de evidencia se puede asociar a varios requisitos e ítems; cada vínculo conserva su veredicto, nota y revisor.
 - Las sedes se relacionan muchos-a-muchos con evidencias y actividades. Los archivos conservan nombre, ubicación alternativa, tamaño y SHA-256 verificado; el contenido queda en S3 privado.
 - Los indicadores tienen valores por vigencia y mes, con meta aplicada y relaciones a evidencias.
-- El cronograma conserva recurrencia, sedes, asignaciones e historial de gestión. Las solicitudes de evidencia se asignan a uno o varios requisitos y a personas/sedes, con periodos expandidos según frecuencia.
+- El cronograma conserva recurrencia, sedes, asignaciones e historial de gestión. Las solicitudes de evidencia se asignan a uno o varios requisitos y a personas/sedes, con periodos expandidos según frecuencia. «Mis actividades» omite periodos futuros y conserva los vencidos mientras estén pendientes o requieran corrección.
 - El análisis normativo enlaza requisitos y normas del catálogo, con aplicabilidad y justificación por vigencia.
 
 ## Rutas
@@ -28,9 +28,17 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | POST | `/api/hseq/evidencias/:id/archivos/presign` | escritura | Firma PUT de archivo privado, hasta 50 MiB |
 | POST | `/api/hseq/archivos/:id/confirmar` | escritura | Comprueba tipo, tamaño y SHA-256 antes de aceptar el archivo |
 | GET | `/api/hseq/archivos/:id/descargar` | lectura | Firma descarga temporal como adjunto |
+| POST | `/api/hseq/archivos/:id/descartar` | escritura | Descarta un archivo verificado con motivo y solicita ajuste si era el último soporte |
 | PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | escritura | Actualiza el veredicto por requisito/ítem |
 | PATCH | `/api/hseq/evidencias/:id/revision` | escritura | Actualiza estado general de la evidencia |
 | GET | `/api/hseq/indicadores` | lectura | Catálogo y serie mensual para una vigencia |
+| GET | `/api/hseq/divulgaciones` | lectura | Lista divulgaciones de una vigencia y sus destinatarios |
+| POST | `/api/hseq/divulgaciones` | escritura | Crea una divulgación en borrador y asigna sus destinatarios |
+| POST | `/api/hseq/divulgaciones/:id/archivos/presign` | escritura | Firma la subida de un adjunto de divulgación en borrador |
+| POST | `/api/hseq/divulgaciones/archivos/:id/confirmar` | escritura | Verifica tamaño y SHA-256 del adjunto |
+| GET | `/api/hseq/divulgaciones/:id/archivos/:archivoId/descargar` | lectura | Firma la descarga temporal de un adjunto verificado |
+| POST | `/api/hseq/divulgaciones/:id/publicar` | escritura | Publica la divulgación y notifica a sus conductores asignados |
+| POST | `/api/hseq/divulgaciones/:id/cerrar` | escritura | Cierra una divulgación |
 | PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | escritura | Guarda numerador, denominador, estado y evidencias relacionadas |
 | GET | `/api/hseq/cronograma` | lectura | Lista actividades del cronograma |
 | POST | `/api/hseq/cronograma` | escritura | Programa actividades únicas o recurrentes |
@@ -46,6 +54,9 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | JWT + asignación propia | Envía el periodo a revisión tras verificar al menos un archivo |
 | GET | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | JWT + asignación propia | Firma descarga temporal del soporte propio |
 | GET | `/api/conductor-portal/mis-actividades` | JWT registrado de conductor | Lista solo los periodos asignados al conductor |
+| GET | `/api/conductor-portal/divulgaciones` | JWT registrado de conductor | Lista las divulgaciones publicadas asignadas al conductor |
+| POST | `/api/conductor-portal/divulgaciones/:id/leida` | JWT registrado + destinatario | Marca una divulgación como leída |
+| GET | `/api/conductor-portal/divulgaciones/:id/archivos/:archivoId/descargar` | JWT registrado + destinatario | Firma la descarga temporal de un adjunto publicado |
 | POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia` | JWT + asignación propia | Inicia o reanuda una entrega asignada |
 | POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | JWT + asignación propia | Firma la subida privada de un archivo |
 | POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | JWT + asignación propia | Verifica tamaño y SHA-256 del soporte |
