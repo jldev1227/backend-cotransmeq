@@ -70,6 +70,8 @@ function normalizarAreas(usuario: UsuarioPermisosNotificacion): Area[] {
 /** Resuelve una notificación al permiso de ruta que protege su destino. */
 export function moduloDeNotificacion(notificacion: NotificacionConReferencia): string | null {
   const referencia = notificacion.referencia_tipo ?? ''
+  if (referencia === 'HSEQ_MI_ACTIVIDAD' || referencia === 'HSEQ_ASIGNACION') return 'mis-actividades'
+  if (referencia === 'HSEQ_REVISION') return 'plan-trabajo'
   if (referencia === 'servicio') return 'servicios'
   if (referencia === 'extracto') return 'extractos'
   if (referencia.startsWith('nomina_desprendible')) return 'nomina'

@@ -399,6 +399,8 @@ export function toAttachmentDto(row: any, signedUrl?: string | null) {
     id: row.id,
     clientAttachmentId: row.client_attachment_id,
     answerId: row.answer_id ?? null,
+    fieldId: row.metadata_json?.fieldId ?? null,
+    occurrenceId: row.metadata_json?.occurrenceId ?? null,
     kind: row.kind,
     status: row.status,
     mimeType: row.mime_type,

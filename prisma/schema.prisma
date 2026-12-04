@@ -6860,7 +6860,9 @@ model hseq_requisito_item {
 
   requisito  hseq_requisito             @relation(fields: [requisito_id], references: [id], onDelete: Cascade)
   evidencias hseq_evidencia_requisito[]
+  asignaciones hseq_asignacion_requisito_item[]
 
+  @@unique([id, requisito_id], map: "hseq_requisito_item_id_requisito_key")
   @@unique([requisito_id, nombre])
   @@index([requisito_id, activo, orden])
 }
@@ -6946,6 +6948,9 @@ model hseq_evidencia_archivo {
   evidencia hseq_evidencia @relation(fields: [evidencia_id], references: [id], onDelete: Cascade)
 
   @@index([evidencia_id, estado])
+  fecha_documento DateTime? @db.Date
+  descripcion_corta String? @db.VarChar(200)
+
 }
 
 model hseq_indicador {
@@ -7140,9 +7145,23 @@ model hseq_asignacion_requisito {
 
   asignacion hseq_asignacion @relation(fields: [asignacion_id], references: [id], onDelete: Cascade)
   requisito  hseq_requisito  @relation(fields: [requisito_id], references: [id], onDelete: Cascade)
+  items      hseq_asignacion_requisito_item[]
 
   @@id([asignacion_id, requisito_id])
   @@index([requisito_id, asignacion_id], map: "hseq_asignacion_requisito_requisito_idx")
+}
+
+model hseq_asignacion_requisito_item {
+  asignacion_id String @db.Uuid
+  requisito_id String @db.Uuid
+  requisito_item_id String @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  asignacion_requisito hseq_asignacion_requisito @relation(fields: [asignacion_id, requisito_id], references: [asignacion_id, requisito_id], onDelete: Cascade)
+  item hseq_requisito_item @relation(fields: [requisito_item_id, requisito_id], references: [id, requisito_id], onDelete: Cascade)
+
+  @@id([asignacion_id, requisito_id, requisito_item_id])
+  @@index([requisito_item_id, asignacion_id], map: "hseq_asignacion_requisito_item_item_idx")
 }
 
 model hseq_asignacion_destinatario {
@@ -7160,6 +7179,8 @@ model hseq_asignacion_destinatario {
 
   @@index([destinatario_tipo, destinatario_id])
   @@index([sede_id])
+  retirado_at DateTime? @db.Timestamptz(6)
+
 }
 
 model hseq_asignacion_seguimiento {
@@ -7182,6 +7203,8 @@ model hseq_asignacion_seguimiento {
 
   @@unique([destinatario_id, vigencia, periodo_numero], map: "hseq_asignacion_seguimiento_destinatario_vigencia_periodo_key")
   @@index([vigencia, periodo_numero, estado], map: "hseq_asignacion_seguimiento_estado_idx")
+  archivado_at DateTime? @db.Timestamptz(6)
+
 }
 
 model hseq_norma {
@@ -7245,4 +7268,56 @@ model hseq_auditoria {
 
   @@index([entidad, entidad_id, created_at(sort: Desc)])
   @@index([actor_id, created_at(sort: Desc)])
+}
+
+
+model hseq_divulgacion {
+  id             String   @id @default(uuid()) @db.Uuid
+  titulo         String   @db.VarChar(180)
+  resumen        String?  @db.VarChar(500)
+  contenido      String?  @db.Text
+  vigencia       Int
+  estado         String   @default("BORRADOR") @db.VarChar(20)
+  publicado_at   DateTime? @db.Timestamptz(6)
+  creado_por_id  String?  @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+  deleted_at     DateTime? @db.Timestamptz(6)
+  archivos       hseq_divulgacion_archivo[]
+  destinatarios  hseq_divulgacion_destinatario[]
+
+  @@index([vigencia, estado, created_at(sort: Desc)])
+  @@index([deleted_at])
+}
+
+model hseq_divulgacion_archivo {
+  id              String   @id @default(uuid()) @db.Uuid
+  divulgacion_id  String   @db.Uuid
+  s3_key          String   @unique @db.VarChar(1024)
+  nombre_archivo  String   @db.VarChar(255)
+  mime_type       String   @db.VarChar(255)
+  tamano_bytes    Int
+  checksum_sha256 String   @db.VarChar(64)
+  estado          String   @default("PENDIENTE") @db.VarChar(20)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  verificado_at   DateTime? @db.Timestamptz(6)
+  divulgacion     hseq_divulgacion @relation(fields: [divulgacion_id], references: [id], onDelete: Cascade)
+
+  @@index([divulgacion_id, estado, created_at])
+}
+
+model hseq_divulgacion_destinatario {
+  id                  String    @id @default(uuid()) @db.Uuid
+  divulgacion_id      String    @db.Uuid
+  destinatario_tipo   String    @db.VarChar(20)
+  destinatario_id     String    @db.Uuid
+  destinatario_nombre String?   @db.VarChar(200)
+  sede_nombre         String?   @db.VarChar(120)
+  asignado_at         DateTime  @default(now()) @db.Timestamptz(6)
+  notificado_at       DateTime? @db.Timestamptz(6)
+  leido_at            DateTime? @db.Timestamptz(6)
+  divulgacion         hseq_divulgacion @relation(fields: [divulgacion_id], references: [id], onDelete: Cascade)
+
+  @@unique([divulgacion_id, destinatario_tipo, destinatario_id])
+  @@index([destinatario_tipo, destinatario_id, leido_at])
 }

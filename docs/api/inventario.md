@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-899 rutas en 68 módulos, más `GET /` (salud) y las que
+930 rutas en 68 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -37,7 +37,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`facturacion-liquidaciones`](./facturacion-liquidaciones.md) | 12 |
 | [`formularios-dinamicos`](./formularios-dinamicos.md) | 73 |
 | [`formularios-sarlaft`](./formularios-sarlaft.md) | 13 |
-| [`hseq`](./hseq.md) | 27 |
+| [`hseq`](./hseq.md) | 58 |
 | [`incidentes`](./incidentes.md) | 17 |
 | [`inducciones`](./inducciones.md) | 8 |
 | [`invitaciones`](./invitaciones.md) | 5 |
@@ -632,33 +632,64 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/hseq/analisis-normativo` | `src/modules/hseq/hseq.routes.ts:534` |
-| PUT | `/api/hseq/analisis-normativo/:requisitoId` | `src/modules/hseq/hseq.routes.ts:545` |
-| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:258` |
-| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:282` |
-| GET | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:433` |
-| POST | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:445` |
-| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | `src/modules/hseq/hseq.routes.ts:498` |
-| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:564` |
-| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:349` |
-| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:362` |
-| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:411` |
-| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:178` |
-| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:197` |
-| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:237` |
-| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:302` |
-| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | `src/modules/hseq/hseq.routes.ts:288` |
-| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:93` |
-| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:98` |
-| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:313` |
-| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:322` |
-| GET | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:513` |
-| POST | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:518` |
-| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:139` |
-| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:151` |
-| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:131` |
-| GET | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:112` |
-| POST | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:117` |
+| GET | `/api/conductor-portal/divulgaciones` | `src/modules/hseq/hseq-mis-actividades.routes.ts:460` |
+| GET | `/api/conductor-portal/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:483` |
+| POST | `/api/conductor-portal/divulgaciones/:id/leida` | `src/modules/hseq/hseq-mis-actividades.routes.ts:475` |
+| GET | `/api/conductor-portal/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:402` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:410` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:427` |
+| PUT | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:421` |
+| GET | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:439` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:415` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:433` |
+| GET | `/api/hseq/analisis-normativo` | `src/modules/hseq/hseq.routes.ts:614` |
+| PUT | `/api/hseq/analisis-normativo/:requisitoId` | `src/modules/hseq/hseq.routes.ts:625` |
+| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:263` |
+| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:287` |
+| POST | `/api/hseq/archivos/:id/descartar` | `src/modules/hseq/hseq-gestion.routes.ts:166` |
+| PATCH | `/api/hseq/archivos/:id/metadatos` | `src/modules/hseq/hseq-gestion.routes.ts:153` |
+| GET | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:455` |
+| POST | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:490` |
+| DELETE | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:80` |
+| PATCH | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:93` |
+| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | `src/modules/hseq/hseq.routes.ts:567` |
+| GET | `/api/hseq/asignaciones/sugerencias` | `src/modules/hseq/hseq.routes.ts:446` |
+| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:739` |
+| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:362` |
+| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:375` |
+| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:424` |
+| GET | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:644` |
+| POST | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:653` |
+| GET | `/api/hseq/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq.routes.ts:708` |
+| POST | `/api/hseq/divulgaciones/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:673` |
+| POST | `/api/hseq/divulgaciones/:id/cerrar` | `src/modules/hseq/hseq.routes.ts:731` |
+| POST | `/api/hseq/divulgaciones/:id/publicar` | `src/modules/hseq/hseq.routes.ts:714` |
+| POST | `/api/hseq/divulgaciones/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:690` |
+| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:183` |
+| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:202` |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:242` |
+| GET | `/api/hseq/evidencias/:id/detalle` | `src/modules/hseq/hseq-gestion.routes.ts:145` |
+| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:313` |
+| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | `src/modules/hseq/hseq.routes.ts:293` |
+| GET | `/api/hseq/exportar.zip` | `src/modules/hseq/hseq-gestion.routes.ts:182` |
+| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:98` |
+| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:103` |
+| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:326` |
+| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:335` |
+| GET | `/api/hseq/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:402` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:410` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:427` |
+| PUT | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:421` |
+| GET | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:439` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:415` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:433` |
+| GET | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:593` |
+| POST | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:598` |
+| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:144` |
+| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:156` |
+| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:136` |
+| GET | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:117` |
+| POST | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:122` |
 
 ## incidentes
 

@@ -167,6 +167,11 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
     description: 'Formularios de asistencia'
   },
 
+  'plan-trabajo': {
+    full: ['administracion', 'hseq'],
+    read: ['operaciones', 'contabilidad', 'facturacion', 'talento_humano', 'mantenimiento'],
+    description: 'Plan de Trabajo PESV: requisitos, asignaciones y evidencias'
+  },
   'acciones-correctivas': {
     full: ['administracion', 'hseq'],
     description: 'Acciones correctivas y preventivas'
@@ -423,6 +428,8 @@ export function checkAccess(
   if (!nivelArea) return { allowed: false, level: null }
 
   const override = normalizarRutasOverride(rutasOverride)
+  // PESV admite consulta delegada, sin concederla a toda el área automáticamente.
+  if (moduleId === 'plan-trabajo' && nivelArea === 'read' && !override?.[moduleId]) return { allowed: false, level: null }
   if (!override || moduleId === MODULO_SIEMPRE_ACCESIBLE) return { allowed: true, level: nivelArea }
 
   const nivelUsuario = override[moduleId]
