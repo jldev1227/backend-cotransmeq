@@ -9,6 +9,7 @@ import { checkAccess } from '../../config/permissions'
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
 import { HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
+import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
 const db = prisma as any
 const texto = (v: unknown) => String(v ?? '').trim()
@@ -94,9 +95,10 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
     const b = request.body || {}
     const actual = await db.hseq_asignacion.findFirst({ where: { id: request.params.id, deleted_at: null }, include: { requisitos: true, destinatarios: { include: { seguimientos: true } } } })
     if (!actual) throw new HseqError('HSEQ_NO_ENCONTRADO', 'No se encontró la asignación.')
-    const requisitoIds = [...new Set((Array.isArray(b.requisito_ids) ? b.requisito_ids : []).map(String))]
+    const requisitoIds = [...new Set((Array.isArray(b.requisito_ids) ? b.requisito_ids : []).map(String))] as string[]
     if (!texto(b.actividad) || !texto(b.documento) || !requisitoIds.length || !Array.isArray(b.destinatarios) || !b.destinatarios.length) error('Completa la actividad, documento, requisitos y destinatarios.')
     if (await db.hseq_requisito.count({ where: { id: { in: requisitoIds }, activo: true } }) !== requisitoIds.length) error('Hay requisitos que ya no están activos.')
+    const evidenciasPorRequisito = await validarEvidenciasAsignacion(db, b.requisito_items, requisitoIds, error)
     const vigencia = Number(b.vigencia)
     if (!Number.isInteger(vigencia) || vigencia < 2000 || vigencia > 2200 || !FRECUENCIAS_ASIGNACION.includes(b.frecuencia)) error('Revisa la vigencia y frecuencia.')
     if (b.fecha_limite && !fechaValida(b.fecha_limite)) error('La fecha límite debe ser una fecha válida YYYY-MM-DD.')
@@ -118,6 +120,8 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
       const updated = await tx.hseq_asignacion.update({ where: { id: actual.id }, data: { actividad: texto(b.actividad), documento: texto(b.documento), codigo_formato: texto(b.codigo_formato) || null, instrucciones: texto(b.instrucciones) || null, solicitante: texto(b.solicitante) || null, medio_entrega: texto(b.medio_entrega) || 'APLICACION_MOVIL', fecha_limite: b.fecha_limite ? fecha(b.fecha_limite) : null, frecuencia: b.frecuencia, vigencia, requisito_id: requisitoIds[0] } })
       await tx.hseq_asignacion_requisito.deleteMany({ where: { asignacion_id: actual.id } })
       await tx.hseq_asignacion_requisito.createMany({ data: requisitoIds.map(requisito_id => ({ asignacion_id: actual.id, requisito_id })) })
+      const selectedItems = requisitoIds.flatMap((requisito_id) => (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ asignacion_id: actual.id, requisito_id, requisito_item_id })))
+      if (selectedItems.length) await tx.hseq_asignacion_requisito_item.createMany({ data: selectedItems })
       for (const old of actual.destinatarios) if (!recipients.some((r: any) => clave(r) === clave(old))) {
         await tx.hseq_asignacion_destinatario.update({ where: { id: old.id }, data: { retirado_at: new Date() } })
       }

@@ -14,6 +14,7 @@ import {
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
 import { HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
+import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
 const db = prisma as any
 const MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -457,7 +458,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     const filas = await db.hseq_asignacion.findMany({
       where: { vigencia, deleted_at: null }, include: {
         requisito: { include: { items: { where: { activo: true }, orderBy: { orden: 'asc' } } } },
-        requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } },
+        requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, items: { include: { item: true } } } },
         cronograma: true,
         destinatarios: {
           include: {
@@ -495,9 +496,10 @@ export async function hseqRoutes(app: FastifyInstance) {
     if (!actividad || !documento || !Number.isInteger(vigencia)) fail('Completa la actividad, el documento solicitado y la vigencia.')
     const fecha = body.fecha_limite ? String(body.fecha_limite) : null
     if (fecha && !fechaValida(fecha)) fail('La fecha límite no es válida.')
-    const requisitoIds = [...new Set((Array.isArray(body.requisito_ids) ? body.requisito_ids : body.requisito_id ? [body.requisito_id] : []).map(String).filter(Boolean))]
+    const requisitoIds = [...new Set((Array.isArray(body.requisito_ids) ? body.requisito_ids : body.requisito_id ? [body.requisito_id] : []).map(String).filter(Boolean))] as string[]
     if (!requisitoIds.length) fail('Selecciona al menos un requisito relacionado.')
     if (await db.hseq_requisito.count({ where: { id: { in: requisitoIds }, activo: true } }) !== requisitoIds.length) fail('Uno de los requisitos seleccionados ya no está activo.', 404)
+    const evidenciasPorRequisito = await validarEvidenciasAsignacion(db, body.requisito_items, requisitoIds, fail)
     const frecuencia = String(body.frecuencia ?? 'MENSUAL')
     if (!FRECUENCIAS_ASIGNACION.includes(frecuencia as any)) fail('La frecuencia de la asignación no es válida.')
     const cronogramaId = body.cronograma_id ? String(body.cronograma_id) : null
@@ -520,7 +522,7 @@ export async function hseqRoutes(app: FastifyInstance) {
       : generarPeriodosAsignacion(vigencia, frecuencia as any)
     const fila = await db.hseq_asignacion.create({
       data: {
-        requisito_id: requisitoIds[0], requisitos: { create: requisitoIds.map((requisito_id: string) => ({ requisito_id })) }, cronograma_id: cronogramaId, actividad, documento, vigencia, frecuencia,
+        requisito_id: requisitoIds[0], requisitos: { create: requisitoIds.map((requisito_id: string) => ({ requisito_id, items: { create: (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ requisito_item_id })) } })) }, cronograma_id: cronogramaId, actividad, documento, vigencia, frecuencia,
         codigo_formato: body.codigo_formato ? String(body.codigo_formato).slice(0, 100) : null,
         fecha_limite: fecha ? dateOnly(fecha) : null,
         medio_entrega: ['CORREO', 'WHATSAPP', 'ONEDRIVE', 'FISICO', 'APLICACION_MOVIL'].includes(body.medio_entrega) ? body.medio_entrega : 'OTRO',

@@ -124,7 +124,7 @@ async function periodoPropio(id: string, actor: Actor) {
       destinatario: {
         include: {
           sede: { select: { id: true, nombre: true } },
-          asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } } },
+          asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, items: true } } } },
         },
       },
       evidencia: { select: { id: true, estado: true } },
@@ -161,7 +161,7 @@ function incluirActividades(vigencia?: number) {
         include: {
           sede: { select: { id: true, nombre: true } },
           asignacion: {
-            include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } },
+            include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, items: true } } },
           },
         },
       },
@@ -191,7 +191,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
       asignacion: { deleted_at: null },
     },
     include: {
-      asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } } } } } },
+      asignacion: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, requisitos: { include: { requisito: { select: { id: true, codigo: true, nombre: true } }, items: true } } } },
       sede: { select: { id: true, nombre: true } },
       seguimientos: incluirActividades(vigencia),
     },
@@ -259,11 +259,15 @@ async function iniciarEntrega(periodId: string, actor: Actor, observacion?: unkn
       creado_por_id: actor.id,
     } })
     const requisitoIds = [...new Set([...(assignment.requisitos ?? []).map((link: any) => link.requisito_id), assignment.requisito_id].filter(Boolean))]
-    for (const requisito_id of requisitoIds) await tx.hseq_evidencia_requisito.create({ data: {
-      evidencia_id: created.id,
-      requisito_id,
-      veredicto: 'POR_REVISAR',
-    } })
+    for (const requisito_id of requisitoIds) {
+      const selectedItems = assignment.requisitos?.find((link: any) => link.requisito_id === requisito_id)?.items ?? []
+      for (const item of (selectedItems.length ? selectedItems : [null])) await tx.hseq_evidencia_requisito.create({ data: {
+        evidencia_id: created.id,
+        requisito_id,
+        requisito_item_id: item?.requisito_item_id ?? null,
+        veredicto: 'POR_REVISAR',
+      } })
+    }
     if (recipient.sede_id) {
       await tx.hseq_evidencia_sede.create({ data: { evidencia_id: created.id, sede_id: recipient.sede_id } })
     }
