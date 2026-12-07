@@ -67,6 +67,33 @@ describe('Asistencias - Respuestas CRUD', () => {
   })
 
   describe('Crear Respuesta', () => {
+    it('permite firmar a un invitado cuando la audiencia es toda la empresa', async () => {
+      await AsistenciasService.actualizar(testFormularioId, { audiencia: { modo: 'TODOS' } })
+      const respuesta = await crearRespuesta({
+        formulario_id: testFormularioId,
+        nombre_completo: 'Invitado externo', numero_documento: '999999999', cargo: 'Invitado',
+        numero_telefono: '3000000000', firma: 'data:image/png;base64,test',
+        device_fingerprint: 'fp_invitado_externo'
+      })
+      expect(respuesta.nombre_completo).toBe('Invitado externo')
+    })
+
+    it('permite corregir la audiencia antes de recibir firmas', async () => {
+      const audiencia = {
+        modo: 'PERSONALIZADO' as const,
+        administrativos: { incluido: true, modo: 'ESPECIFICOS' as const, areas: [], ids: [testUserId] },
+        conductores: { incluido: false, modo: 'TODOS' as const, sedes: [], ids: [] }
+      }
+      await AsistenciasService.actualizar(testFormularioId, { audiencia })
+      const actividad = await prisma.hseq_actividad.findUnique({ where: { asistencia_id: testFormularioId } })
+      expect(actividad?.audiencia).toMatchObject(audiencia)
+      expect(await prisma.hseq_actividad_destinatario.count({ where: { actividad_id: actividad!.id } })).toBe(1)
+      await AsistenciasService.actualizar(testFormularioId, { audiencia: { modo: 'TODOS' } })
+      const actualizada = await prisma.hseq_actividad.findUnique({ where: { asistencia_id: testFormularioId } })
+      expect(actualizada?.id).toBe(actividad?.id)
+      expect(actualizada?.audiencia).toEqual({ modo: 'TODOS' })
+    })
+
     it('debe crear una respuesta exitosamente', async () => {
       const input: CreateRespuestaAsistenciaInput = {
         formulario_id: testFormularioId,

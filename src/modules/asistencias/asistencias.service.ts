@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma'
 import crypto from 'crypto'
 import type { CreateFormularioAsistenciaInput, UpdateFormularioAsistenciaInput, CreateRespuestaAsistenciaInput } from './asistencias.schema'
-import { buscarActividad, crearActividadConDestinatarios } from '../audiencias/audiencias.service'
+import { AudienciaError, buscarActividad, crearActividadConDestinatarios, normalizarAudiencia } from '../audiencias/audiencias.service'
 
 /** Filtros del listado: los mismos para la tabla, «Seleccionar todos» y «Descargar todas». */
 export interface FiltrosFormularios {
@@ -269,7 +269,22 @@ export class AsistenciasService {
       duracion = this.calcularDuracion(data.hora_inicio, data.hora_finalizacion)
     }
 
-    const formulario = await prisma.formularios_asistencia.update({
+    const formulario = await prisma.$transaction(async (tx) => {
+      const anterior = data.audiencia !== undefined
+        ? await tx.formularios_asistencia.findUnique({ where: { id }, select: { audiencia: true } })
+        : null
+      const audienciaCambio = data.audiencia !== undefined && JSON.stringify(anterior?.audiencia) !== JSON.stringify(data.audiencia)
+      if (audienciaCambio) {
+        const [firmas, actividad] = await Promise.all([
+          tx.respuestas_asistencia.count({ where: { formulario_id: id } }),
+          buscarActividad('ASISTENCIA', id, tx)
+        ])
+        if (firmas) throw new AudienciaError('La convocatoria ya tiene firmas y no puede cambiarse', 409)
+        if (actividad && await tx.hseq_actividad_destinatario.count({ where: { actividad_id: actividad.id, estado: { not: 'PENDIENTE' } } })) {
+          throw new AudienciaError('La convocatoria ya tiene seguimiento registrado y no puede cambiarse', 409)
+        }
+      }
+      const actualizado = await tx.formularios_asistencia.update({
       where: { id },
       data: {
         ...(data.tematica && { tematica: data.tematica }),
@@ -283,7 +298,8 @@ export class AsistenciasService {
         ...(data.lugar_sede !== undefined && { lugar_sede: data.lugar_sede }),
         ...(data.nombre_instructor !== undefined && { nombre_instructor: data.nombre_instructor }),
         ...(data.observaciones !== undefined && { observaciones: data.observaciones }),
-        ...(data.activo !== undefined && { activo: data.activo })
+        ...(data.activo !== undefined && { activo: data.activo }),
+        ...(data.audiencia !== undefined && { audiencia: data.audiencia as unknown as Prisma.InputJsonValue })
       },
       include: {
         creado_por: {
@@ -299,6 +315,11 @@ export class AsistenciasService {
           }
         }
       }
+      })
+      if (audienciaCambio) {
+        await crearActividadConDestinatarios(tx, { tipo: 'ASISTENCIA', asistenciaId: id, audiencia: data.audiencia })
+      }
+      return actualizado
     })
 
     return {
@@ -386,10 +407,11 @@ export class AsistenciasService {
         select: { id: true, persona_documento: true }
       })
       const coincidencias = candidatos.filter((x) => (x.persona_documento ?? '').replace(/\D/g, '') === documento)
-      if (coincidencias.length !== 1) {
-        throw new Error(coincidencias.length ? 'La identificación coincide con más de un destinatario; firma desde la app con tu sesión' : 'Esta asistencia está dirigida a un grupo específico. Verifica que tu identificación esté en la convocatoria')
+      if (coincidencias.length > 1) throw new Error('La identificación coincide con más de un destinatario; firma desde la app con tu sesión')
+      if (!coincidencias.length && normalizarAudiencia(actividad.audiencia).modo !== 'TODOS') {
+        throw new Error('Tu identificación no está entre los convocados a esta asistencia. Consulta el grupo destinatario con quien la organizó.')
       }
-      destinatarioId = coincidencias[0].id
+      destinatarioId = coincidencias[0]?.id ?? null
     }
 
     const respuesta = await prisma.$transaction(async (tx) => {

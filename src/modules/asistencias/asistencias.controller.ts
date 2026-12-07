@@ -1,5 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify'
 import { AsistenciasService } from './asistencias.service'
+import { AudienciaError } from '../audiencias/audiencias.service'
 import {
   createFormularioAsistenciaSchema,
   updateFormularioAsistenciaSchema,
@@ -211,7 +212,7 @@ export class AsistenciasController {
       })
     } catch (error: any) {
       request.log.error(error)
-      return reply.status(500).send({
+      return reply.status(error instanceof AudienciaError ? error.status : 500).send({
         success: false,
         message: error.message || 'Error al actualizar el formulario'
       })

@@ -116,16 +116,20 @@ export async function crearActividadConDestinatarios(
   entrada: { tipo: TipoActividad; audiencia: unknown; encuestaId?: string; asistenciaId?: string; evaluacionId?: string }
 ) {
   const resueltos = await resolverPersonas(entrada.audiencia, tx)
-  const actividad = await tx.hseq_actividad.create({
-    data: {
+  const existente = entrada.tipo === 'ASISTENCIA' && entrada.asistenciaId
+    ? await tx.hseq_actividad.findUnique({ where: { asistencia_id: entrada.asistenciaId } })
+    : null
+  if (existente) await tx.hseq_actividad_destinatario.deleteMany({ where: { actividad_id: existente.id } })
+  const actividad = existente
+    ? await tx.hseq_actividad.update({ where: { id: existente.id }, data: { audiencia: resueltos.audiencia as unknown as Prisma.InputJsonValue } })
+    : await tx.hseq_actividad.create({ data: {
       tipo: entrada.tipo,
       audiencia: resueltos.audiencia as unknown as Prisma.InputJsonValue,
       seguimiento: true,
       encuesta_id: entrada.encuestaId,
       asistencia_id: entrada.asistenciaId,
       evaluacion_id: entrada.evaluacionId
-    }
-  })
+    } })
   const destinatarios = [
     ...resueltos.usuarios.map((persona) => ({
       actividad_id: actividad.id, persona_tipo: 'ADMINISTRATIVO', persona_id: persona.id,

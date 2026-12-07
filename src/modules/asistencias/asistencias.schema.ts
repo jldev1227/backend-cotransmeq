@@ -54,7 +54,8 @@ export const updateFormularioAsistenciaSchema = z.object({
   lugar_sede: z.string().max(255).optional(),
   nombre_instructor: z.string().max(255).optional(),
   observaciones: z.string().optional(),
-  activo: z.boolean().optional()
+  activo: z.boolean().optional(),
+  audiencia: audienciaSchema.optional()
 }).refine(
   (data) => {
     // Si tipo_evento es "otro", tipo_evento_otro debe estar presente
