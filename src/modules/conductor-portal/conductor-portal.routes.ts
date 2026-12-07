@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken'
 import { prisma } from '../../config/prisma'
 import { registrarViaticosPortal } from '../viaticos/viaticos-portal.routes'
 import { capacitacionesPortalRoutes } from '../capacitaciones/capacitaciones.routes'
+import { EncuestasService } from '../encuestas/encuestas.service'
 import { registrarExtractosPortal } from './extractos-portal.routes'
 import { limitesEnvioDeEnlace, preHandlerLimite } from '../../utils/limitador'
 
@@ -2383,6 +2384,23 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
         return reply.send({ success: true, data })
       } catch (err: any) {
         return errorCapacitaciones(request, reply, err, 'No fue posible consultar las capacitaciones')
+      }
+    })
+
+
+    protectedApp.get('/conductor-portal/encuestas', {
+      schema: {
+        description: 'Encuestas publicadas y abiertas para responder desde el portal del conductor',
+        tags: ['conductor-portal']
+      }
+    }, async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const conductor = (request as any).conductorPortal
+        const data = await EncuestasService.disponibles({ tipo: 'CONDUCTOR', id: conductor.id })
+        return reply.send({ success: true, data })
+      } catch (err: any) {
+        request.log.error({ error: err }, 'No fue posible consultar las encuestas del conductor')
+        return reply.status(500).send({ success: false, message: 'No fue posible consultar las encuestas' })
       }
     })
 

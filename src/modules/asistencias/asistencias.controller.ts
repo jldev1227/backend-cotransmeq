@@ -10,6 +10,8 @@ import * as XLSX from 'xlsx'
 import archiver from 'archiver'
 import { PDFGeneratorService } from './pdf-generator.service'
 import { confirmacionPublica } from './asistencia-publica'
+import { prisma } from '../../config/prisma'
+import { notificarEventoMovil } from '../mis-capacitaciones/notificaciones-moviles.service'
 
 
 /** Nombre de la carpeta de cada mes en los ZIP de PDF. */
@@ -35,6 +37,13 @@ export class AsistenciasController {
       }
 
       const formulario = await AsistenciasService.crear(body, userId)
+      void notificarEventoMovil({
+        clase: 'asistencia',
+        id: formulario.id,
+        token: formulario.token,
+        titulo: formulario.tematica,
+        descripcion: formulario.fecha.slice(0, 10),
+      })
 
       // Emitir evento socket para notificar nuevo formulario
       try {
@@ -719,7 +728,21 @@ export class AsistenciasController {
     try {
       const { ids, activo } = request.body as { ids: string[]; activo: boolean }
 
+      const porNotificar = activo ? await prisma.formularios_asistencia.findMany({
+        where: { id: { in: ids }, deleted_at: null, activo: false },
+        select: { id: true, token: true, tematica: true, fecha: true },
+      }) : []
+
       const actualizados = await AsistenciasService.cambiarEstado(ids, activo)
+      for (const formulario of porNotificar) {
+        void notificarEventoMovil({
+          clase: 'asistencia',
+          id: formulario.id,
+          token: formulario.token,
+          titulo: formulario.tematica,
+          descripcion: formulario.fecha.toISOString().slice(0, 10),
+        })
+      }
 
       try {
         const io = getIo()

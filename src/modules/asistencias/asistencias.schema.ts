@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { audienciaSchema } from '../audiencias/audiencias.service'
 
 // Enum para tipos de evento
 export const TipoEventoEnum = z.enum([
@@ -25,7 +26,8 @@ export const createFormularioAsistenciaSchema = z.object({
   tipo_evento_otro: z.string().max(255).optional(),
   lugar_sede: z.string().max(255).optional(),
   nombre_instructor: z.string().max(255).optional(),
-  observaciones: z.string().optional()
+  observaciones: z.string().optional(),
+  audiencia: audienciaSchema.default({ modo: 'TODOS' })
 }).refine(
   (data) => {
     // Si tipo_evento es "otro", tipo_evento_otro debe estar presente

@@ -18,6 +18,8 @@ import { evaluacionSinClave, resultadoPublico } from "./evaluacion-publica";
 import { EvaluacionPDFGeneratorService } from "./pdf-generator.service";
 import archiver from "archiver";
 import { ipCliente } from "../../utils/limitador";
+import { buscarActividad, crearActividadConDestinatarios } from '../audiencias/audiencias.service';
+import { notificarEventoMovil } from '../mis-capacitaciones/notificaciones-moviles.service';
 
 // Esquema para registro de respuestas
 const respuestaRegistroSchema = z.object({
@@ -202,18 +204,20 @@ export const EvaluacionesController = {
       return res
         .status(400)
         .send({ success: false, errors: parsed.error.errors });
-    const { titulo, descripcion, requiere_firma, preguntas } = parsed.data;
+    const { titulo, descripcion, requiere_firma, preguntas, audiencia } = parsed.data;
     let configuraciones: (Prisma.InputJsonValue | typeof Prisma.JsonNull)[];
     try {
       configuraciones = preguntas.map((p) => configuracionDePregunta(p));
     } catch (error: any) {
       return res.status(400).send({ success: false, message: error.message });
     }
-    const evaluacion = await prisma.evaluacion.create({
-      data: {
+    const evaluacion = await prisma.$transaction(async (tx) => {
+      const registro = await tx.evaluacion.create({
+        data: {
         titulo,
         descripcion,
         requiere_firma,
+        audiencia: audiencia as unknown as Prisma.InputJsonValue,
         preguntas: {
           create: preguntas.map((p: any, i: number) => ({
             texto: p.texto,
@@ -227,8 +231,12 @@ export const EvaluacionesController = {
           })),
         },
       },
-      include: { preguntas: { include: { opciones: true } } },
+        include: { preguntas: { include: { opciones: true } } },
+      });
+      await crearActividadConDestinatarios(tx, { tipo: 'EVALUACION', evaluacionId: registro.id, audiencia });
+      return registro;
     });
+    void notificarEventoMovil({ clase: 'evaluacion', id: evaluacion.id, token: evaluacion.id, titulo: evaluacion.titulo, descripcion: evaluacion.descripcion });
     return res.send({ success: true, data: evaluacion });
   },
 
@@ -446,6 +454,32 @@ export const EvaluacionesController = {
     const ip_address = ipCliente(req).slice(0, 45);
     const user_agent = req.headers["user-agent"] || "unknown";
 
+    const actividad = await buscarActividad('EVALUACION', evaluacion.id);
+    let destinatarioId: string | null = null;
+    let marcaEnvio: Date | null = null;
+    if (actividad?.seguimiento) {
+      const documento = data.numero_documento.replace(/\D/g, '');
+      const candidatos = await prisma.hseq_actividad_destinatario.findMany({
+        where: { actividad_id: actividad.id, estado: 'PENDIENTE', persona_documento: { not: null } },
+        select: { id: true, persona_documento: true }
+      });
+      const coincidencias = candidatos.filter((persona) => (persona.persona_documento ?? '').replace(/\D/g, '') === documento);
+      if (coincidencias.length !== 1) {
+        return res.status(403).send({
+          success: false,
+          code: 'FUERA_DE_CONVOCATORIA',
+          message: coincidencias.length ? 'La identificación coincide con más de un destinatario. Responde desde la app con tu sesión.' : 'Esta evaluación está dirigida a un grupo específico. Verifica que tu identificación esté en la convocatoria.'
+        });
+      }
+      destinatarioId = coincidencias[0].id;
+      marcaEnvio = new Date();
+      const reclamado = await prisma.hseq_actividad_destinatario.updateMany({
+        where: { id: destinatarioId, estado: 'PENDIENTE' },
+        data: { estado: 'RESPONDIDA', respondido_at: marcaEnvio }
+      });
+      if (!reclamado.count) return res.status(409).send({ success: false, code: 'YA_RESPONDIO', message: 'Esta evaluación ya fue respondida para tu convocatoria.' });
+    }
+
     let resultado;
     try {
       resultado = await registrarResultado(evaluacion, data.respuestas, {
@@ -460,6 +494,12 @@ export const EvaluacionesController = {
         user_agent,
       });
     } catch (error) {
+      if (destinatarioId && marcaEnvio) {
+        await prisma.hseq_actividad_destinatario.updateMany({
+          where: { id: destinatarioId, estado: 'RESPONDIDA', respondido_at: marcaEnvio },
+          data: { estado: 'PENDIENTE', respondido_at: null }
+        });
+      }
       if (error instanceof OpcionDesconocidaError) {
         return res.status(409).send({
           success: false,

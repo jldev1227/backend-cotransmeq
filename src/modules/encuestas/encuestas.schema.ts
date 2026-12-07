@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { audienciaSchema } from '../audiencias/audiencias.service'
 
 export const TIPOS_PREGUNTA = [
   'TEXTO_CORTO', 'TEXTO_LARGO', 'OPCION_UNICA', 'OPCION_MULTIPLE',
@@ -44,6 +45,7 @@ export const encuestaSchema = z.object({
   correo_modo: z.enum(['NO', 'OPCIONAL', 'OBLIGATORIO']).default('NO'),
   registrar_origen: z.boolean().default(false),
   politica_origen: z.enum(['PERMITIR', 'MARCAR', 'BLOQUEAR_HUELLA']).default('PERMITIR'),
+  audiencia: audienciaSchema.default({ modo: 'TODOS' }),
   fecha_cierre: z.string().datetime({ offset: true }).nullable().optional(),
   preguntas: z.array(preguntaSchema).max(80).default([])
 }).superRefine((e, ctx) => {

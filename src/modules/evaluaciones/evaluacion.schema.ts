@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { audienciaSchema } from '../audiencias/audiencias.service';
 
 export const tipoPreguntaEnum = z.enum([
   'OPCION_UNICA',
@@ -45,6 +46,7 @@ export const evaluacionSchema = z.object({
   titulo: z.string().min(1),
   descripcion: z.string().optional().nullable(),
   requiere_firma: z.boolean().default(false),
+  audiencia: audienciaSchema.default({ modo: 'TODOS' }),
   preguntas: z.array(preguntaSchema),
 });
 

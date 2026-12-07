@@ -17,10 +17,12 @@ model Evaluacion {
   titulo         String
   descripcion    String?
   requiere_firma Boolean     @default(false)
+  audiencia      Json        @default("{\"modo\":\"TODOS\"}")
   preguntas      Pregunta[]
   created_at     DateTime    @default(now()) @db.Timestamptz(6)
   updated_at     DateTime    @updatedAt @db.Timestamptz(6)
   resultados     Resultado[]
+  actividad_hseq hseq_actividad?
   deleted_at     DateTime?   @db.Timestamptz(6)
 
   // ── PESV ─ relación inversa
@@ -1888,6 +1890,7 @@ model formularios_asistencia {
   fecha             DateTime                @db.Date
   token             String                  @unique @db.VarChar(64)
   activo            Boolean                 @default(true)
+  audiencia         Json                    @default("{\"modo\":\"TODOS\"}")
   created_at        DateTime                @default(now()) @db.Timestamptz(6)
   updated_at        DateTime                @updatedAt @db.Timestamptz(6)
   creado_por_id     String                  @db.Uuid
@@ -1902,6 +1905,7 @@ model formularios_asistencia {
   deleted_at        DateTime?               @db.Timestamptz(6)
   creado_por        usuarios                @relation(fields: [creado_por_id], references: [id])
   respuestas        respuestas_asistencia[]
+  actividad_hseq    hseq_actividad?
 
   // ── PESV ─ el evento planificado que esta asistencia acredita
   pesv_formaciones pesv_training_plan[] @relation("pesv_formacion_asistencia")
@@ -6614,6 +6618,7 @@ model encuesta {
   registrar_origen  Boolean             @default(false)
   politica_origen   String              @default("PERMITIR") @db.VarChar(20)
   preguntas         Json                @default("[]")
+  audiencia         Json                @default("{\"modo\":\"TODOS\"}")
   fecha_cierre      DateTime?           @db.Timestamptz(6)
   publicado_at      DateTime?           @db.Timestamptz(6)
   creado_por_id     String?             @db.Uuid
@@ -6621,6 +6626,7 @@ model encuesta {
   updated_at        DateTime            @updatedAt @db.Timestamptz(6)
   deleted_at        DateTime?           @db.Timestamptz(6)
   respuestas        encuesta_respuesta[]
+  actividad_hseq    hseq_actividad?
 
   @@index([estado, created_at(sort: Desc)])
   @@index([deleted_at])
@@ -7320,4 +7326,54 @@ model hseq_divulgacion_destinatario {
 
   @@unique([divulgacion_id, destinatario_tipo, destinatario_id])
   @@index([destinatario_tipo, destinatario_id, leido_at])
+}
+
+/// Publicación de una encuesta, asistencia o evaluación con audiencia congelada.
+/// Los registros anteriores siguen en modo amplio y sin reporte retroactivo.
+model hseq_actividad {
+  id            String   @id @default(uuid()) @db.Uuid
+  tipo          String   @db.VarChar(20)
+  encuesta_id   String?  @unique @db.Uuid
+  asistencia_id String?  @unique @db.Uuid
+  evaluacion_id String?  @unique @db.Uuid
+  audiencia     Json
+  seguimiento   Boolean  @default(true)
+  publicado_at  DateTime @default(now()) @db.Timestamptz(6)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  encuesta   encuesta?                @relation(fields: [encuesta_id], references: [id], onDelete: Cascade)
+  asistencia formularios_asistencia?  @relation(fields: [asistencia_id], references: [id], onDelete: Cascade)
+  evaluacion Evaluacion?              @relation(fields: [evaluacion_id], references: [id], onDelete: Cascade)
+  destinatarios hseq_actividad_destinatario[]
+
+  @@index([tipo, publicado_at(sort: Desc)])
+  @@map("hseq_actividad")
+}
+
+/// Snapshot de cada persona convocada. Guarda nombre/área/sede para conservar
+/// el padrón de ese momento aunque el perfil cambie o se desactive después.
+model hseq_actividad_destinatario {
+  id               String    @id @default(uuid()) @db.Uuid
+  actividad_id     String    @db.Uuid
+  persona_tipo     String    @db.VarChar(20)
+  persona_id       String    @db.Uuid
+  persona_nombre   String    @db.VarChar(255)
+  persona_correo   String?   @db.VarChar(254)
+  persona_documento String?  @db.VarChar(50)
+  persona_area     String[]  @default([])
+  persona_sede     String?   @db.VarChar(80)
+  token_respuesta  String?   @unique @db.VarChar(64)
+  estado           String    @default("PENDIENTE") @db.VarChar(24)
+  asignado_at      DateTime  @default(now()) @db.Timestamptz(6)
+  respondido_at    DateTime? @db.Timestamptz(6)
+  justificado_at   DateTime? @db.Timestamptz(6)
+  justificado_por  String?   @db.Uuid
+  motivo_justificacion String? @db.Text
+
+  actividad hseq_actividad @relation(fields: [actividad_id], references: [id], onDelete: Cascade)
+
+  @@unique([actividad_id, persona_tipo, persona_id])
+  @@index([actividad_id, estado])
+  @@index([persona_tipo, persona_id, estado])
+  @@map("hseq_actividad_destinatario")
 }

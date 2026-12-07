@@ -148,6 +148,7 @@ Todo se filtra por el conductor del token en el propio controlador o servicio:
 | POST | `/api/conductor-portal/servicios/:id/liberar` | portal | Libera el servicio con la hora y el reporte del recorrido |
 | POST | `/api/conductor-portal/servicios/:id/recomendaciones` | portal | Guarda las recomendaciones posteriores a liberar |
 | GET | `/api/conductor-portal/capacitaciones` | portal | Asistencias y evaluaciones pendientes e historial |
+| GET | `/api/conductor-portal/encuestas` | portal | Encuestas publicadas que aceptan respuestas |
 | GET | `/api/conductor-portal/asistencias/:token` | portal | Detalle de una asistencia para firmarla |
 | POST | `/api/conductor-portal/asistencias/:token` | portal | Firma una asistencia con sus datos |
 | GET | `/api/conductor-portal/evaluaciones/:id` | portal | Evaluación para responder, sin respuestas correctas |
@@ -658,6 +659,10 @@ no está `SUBMITTED`; la app reintenta); 422 `HORA_INVALIDA`.
 **Body**: `recomendaciones` (string, 1–5.000 tras recortar). Solo después de
 liberar; reenviar reemplaza. **Respuesta 200** — el objeto de ejecución.
 **Errores**: 400 `DATOS_INVALIDOS`, 404, 409 `NO_LIBERADO`.
+
+### `GET /api/conductor-portal/encuestas`
+
+Devuelve `{ success, data }` con las encuestas publicadas que aún aceptan respuestas; se contestan por el flujo público de `/api/public/encuestas/:token`.
 
 ### `GET /api/conductor-portal/capacitaciones`
 

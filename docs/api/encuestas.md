@@ -1,5 +1,12 @@
 # Encuestas
 
+Las encuestas nuevas admiten audiencias específicas; al publicar se crean tokens por persona y un padrón congelado para detectar pendientes. Revisa [audiencias y diligenciamientos](./audiencias.md).
+
+Al publicar una encuesta se generan notificaciones para los inbox móviles de
+conductores y usuarios administrativos. Las apps consultan las encuestas abiertas
+en `GET /api/mis-capacitaciones/encuestas` (administrativos) o `GET /api/conductor-portal/encuestas` (conductores), y responden por las rutas públicas
+`/api/public/encuestas/:token`.
+
 Módulo en `src/modules/encuestas/`. Cada empresa tiene sus propias tablas
 `encuesta` y `encuesta_respuesta`. El constructor del panel publica un enlace
 `/public/encuestas/<token>` con token aleatorio. El público no necesita sesión.

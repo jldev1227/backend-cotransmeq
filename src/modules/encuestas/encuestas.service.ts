@@ -5,6 +5,8 @@ import { env } from '../../config/env'
 import { getIo } from '../../sockets'
 import { emitirActualizacionEncuesta, EVENTOS_ENCUESTAS } from './encuestas.events'
 import { crearIntento, leerIntento } from './encuestas.intento'
+import { notificarEventoMovil } from '../mis-capacitaciones/notificaciones-moviles.service'
+import { buscarActividad, crearActividadConDestinatarios, type PersonaActividad } from '../audiencias/audiencias.service'
 import {
   encuestaSchema, type EncuestaInput, type Pregunta, type RespuestaInput
 } from './encuestas.schema'
@@ -16,6 +18,27 @@ export class EncuestaError extends Error {
 }
 
 const activa = { deleted_at: null }
+
+async function accesoPorToken(token: string) {
+  const destinatario = await prisma.hseq_actividad_destinatario.findUnique({
+    where: { token_respuesta: token },
+    include: { actividad: { include: { encuesta: true } } }
+  })
+  if (destinatario?.actividad.tipo === 'ENCUESTA' && destinatario.actividad.encuesta) {
+    if (destinatario.estado !== 'PENDIENTE') {
+      throw new EncuestaError('ENCUESTA_RESPONDIDA', 'Esta encuesta ya fue respondida desde esta invitación', 409)
+    }
+    return { encuesta: destinatario.actividad.encuesta, destinatario }
+  }
+
+  const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
+  if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Encuesta no encontrada', 404)
+  const actividad = await buscarActividad('ENCUESTA', encuesta.id)
+  if (actividad?.seguimiento) {
+    throw new EncuestaError('INVITACION_PERSONAL', 'Esta encuesta requiere el enlace personal que recibiste en la app', 403)
+  }
+  return { encuesta, destinatario: null }
+}
 
 function preguntasDe(valor: unknown): Pregunta[] {
   return Array.isArray(valor) ? valor as Pregunta[] : []
@@ -180,6 +203,7 @@ export const EncuestasService = {
         correo_modo: data.correo_modo,
         registrar_origen: data.registrar_origen,
         politica_origen: data.politica_origen,
+        audiencia: data.audiencia as unknown as Prisma.InputJsonValue,
         fecha_cierre: fechaCierre(data.fecha_cierre),
         preguntas: data.preguntas as unknown as Prisma.InputJsonValue,
         creado_por_id: usuarioId
@@ -201,6 +225,9 @@ export const EncuestasService = {
         correo_modo: data.correo_modo,
         registrar_origen: data.registrar_origen,
         politica_origen: data.politica_origen,
+        audiencia: (await buscarActividad('ENCUESTA', id))?.seguimiento
+          ? encuesta.audiencia as Prisma.InputJsonValue
+          : data.audiencia as unknown as Prisma.InputJsonValue,
         fecha_cierre: fechaCierre(data.fecha_cierre),
         preguntas: data.preguntas as unknown as Prisma.InputJsonValue
       }
@@ -218,9 +245,49 @@ export const EncuestasService = {
     if (encuesta.fecha_cierre && encuesta.fecha_cierre <= new Date()) {
       throw new EncuestaError('FECHA_CIERRE', 'La fecha de cierre debe ser futura')
     }
-    const publicada = await prisma.encuesta.update({ where: { id }, data: { estado: 'PUBLICADA', publicado_at: new Date() } })
+    const publicada = await prisma.$transaction(async (tx) => {
+      const actualizada = await tx.encuesta.update({ where: { id }, data: { estado: 'PUBLICADA', publicado_at: new Date() } })
+      await crearActividadConDestinatarios(tx, { tipo: 'ENCUESTA', encuestaId: id, audiencia: encuesta.audiencia })
+      return actualizada
+    })
     notificarActualizacion(publicada)
+    void notificarEventoMovil({ clase: 'encuesta', id: publicada.id, token: publicada.token, titulo: publicada.titulo, descripcion: publicada.descripcion })
     return publicada
+  },
+
+  async disponibles(persona?: PersonaActividad) {
+    const legado = await prisma.encuesta.findMany({
+      where: {
+        ...activa,
+        estado: 'PUBLICADA',
+        actividad_hseq: null,
+        OR: [{ fecha_cierre: null }, { fecha_cierre: { gt: new Date() } }]
+      },
+      orderBy: [{ publicado_at: 'desc' }, { created_at: 'desc' }],
+      select: { id: true, token: true, titulo: true, descripcion: true, fecha_cierre: true, publicado_at: true },
+    })
+    if (!persona) return legado
+
+    const asignadas = await prisma.hseq_actividad_destinatario.findMany({
+      where: {
+        persona_tipo: persona.tipo,
+        persona_id: persona.id,
+        estado: 'PENDIENTE',
+        actividad: {
+          tipo: 'ENCUESTA',
+          encuesta: { is: { ...activa, estado: 'PUBLICADA', OR: [{ fecha_cierre: null }, { fecha_cierre: { gt: new Date() } }] } }
+        }
+      },
+      include: { actividad: { include: { encuesta: true } } },
+      orderBy: { asignado_at: 'desc' }
+    })
+    const personalizadas = asignadas.flatMap((destinatario) => {
+      const encuesta = destinatario.actividad.encuesta
+      if (!encuesta || !destinatario.token_respuesta) return []
+      return [{ id: encuesta.id, token: destinatario.token_respuesta, titulo: encuesta.titulo,
+        descripcion: encuesta.descripcion, fecha_cierre: encuesta.fecha_cierre, publicado_at: encuesta.publicado_at }]
+    })
+    return [...personalizadas, ...legado]
   },
 
   async cerrar(id: string) {
@@ -239,6 +306,7 @@ export const EncuestasService = {
     }
     const abierta = await prisma.encuesta.update({ where: { id }, data: { estado: 'PUBLICADA' } })
     notificarActualizacion(abierta)
+    void notificarEventoMovil({ clase: 'encuesta', id: abierta.id, token: abierta.token, titulo: abierta.titulo, descripcion: abierta.descripcion })
     return abierta
   },
 
@@ -254,6 +322,7 @@ export const EncuestasService = {
         correo_modo: original.correo_modo,
         registrar_origen: original.registrar_origen,
         politica_origen: original.politica_origen,
+        audiencia: original.audiencia as Prisma.InputJsonValue,
         preguntas: original.preguntas as Prisma.InputJsonValue,
         creado_por_id: usuarioId
       }
@@ -268,17 +337,17 @@ export const EncuestasService = {
   },
 
   async publica(token: string) {
-    const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
-    if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Enlace no encontrado', 404)
+    const acceso = await accesoPorToken(token)
+    const encuesta = acceso.encuesta
     return {
       id: encuesta.id,
-      token: encuesta.token,
+      token,
       actualizada_at: encuesta.updated_at.toISOString(),
       titulo: encuesta.titulo,
       descripcion: encuesta.descripcion,
       mensaje_final: encuesta.mensaje_final,
       estado: encuesta.estado,
-      abierta: encuesta.estado === 'PUBLICADA' && (!encuesta.fecha_cierre || encuesta.fecha_cierre > new Date()),
+      abierta: (!acceso.destinatario || acceso.destinatario.estado === 'PENDIENTE') && encuesta.estado === 'PUBLICADA' && (!encuesta.fecha_cierre || encuesta.fecha_cierre > new Date()),
       nombre_modo: encuesta.nombre_modo,
       correo_modo: encuesta.correo_modo,
       registrar_origen: encuesta.registrar_origen,
@@ -287,8 +356,8 @@ export const EncuestasService = {
   },
 
   async intento(token: string, anterior?: string) {
-    const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
-    if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Enlace no encontrado', 404)
+    const acceso = await accesoPorToken(token)
+    const encuesta = acceso.encuesta
     asegurarAbierta(encuesta)
     if (anterior) {
       const estado = leerIntento(encuesta.id, anterior)
@@ -299,8 +368,8 @@ export const EncuestasService = {
   },
 
   async responder(token: string, entrada: RespuestaInput, ip: string) {
-    const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
-    if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Enlace no encontrado', 404)
+    const acceso = await accesoPorToken(token)
+    const encuesta = acceso.encuesta
     asegurarAbierta(encuesta)
     const intento = leerIntento(encuesta.id, entrada.intento)
     if (!intento) throw new EncuestaError('INTENTO_INVALIDO', 'Inicia nuevamente la encuesta', 409)
@@ -333,6 +402,13 @@ export const EncuestasService = {
         : [null, null]
       if (encuesta.politica_origen === 'BLOQUEAR_HUELLA' && mismoDispositivo) {
         throw new EncuestaError('HUELLA_REPETIDA', 'Este dispositivo ya respondió esta encuesta', 409)
+      }
+      if (acceso.destinatario) {
+        const reclamo = await tx.hseq_actividad_destinatario.updateMany({
+          where: { id: acceso.destinatario.id, estado: 'PENDIENTE' },
+          data: { estado: 'RESPONDIDA', respondido_at: new Date() }
+        })
+        if (!reclamo.count) throw new EncuestaError('ENCUESTA_RESPONDIDA', 'Esta encuesta ya fue respondida desde esta invitación', 409)
       }
       return tx.encuesta_respuesta.create({
         data: {
