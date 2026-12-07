@@ -6378,6 +6378,8 @@ model viatico_fondo_movimiento {
   /// Gasto que asumió la empresa pagado con este fondo (ver `viatico_gasto_empresa`).
   gasto_empresa_id String?                @db.Uuid
   observaciones    String?
+  /// Fecha en que el área recibió el dinero, independiente de cuándo se registró en el sistema.
+  fecha_recibido   DateTime?              @db.Date
   creado_por_id    String?                @db.Uuid
   created_at       DateTime               @default(now()) @db.Timestamptz(6)
   usuario          usuarios               @relation("viatico_fondo_usuario", fields: [usuario_id], references: [id], onDelete: Cascade)
