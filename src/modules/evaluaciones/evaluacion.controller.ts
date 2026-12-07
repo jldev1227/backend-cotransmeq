@@ -217,7 +217,7 @@ export const EvaluacionesController = {
         titulo,
         descripcion,
         requiere_firma,
-        audiencia: audiencia as unknown as Prisma.InputJsonValue,
+        ...(audiencia !== undefined ? { audiencia: audiencia as unknown as Prisma.InputJsonValue } : {}),
         preguntas: {
           create: preguntas.map((p: any, i: number) => ({
             texto: p.texto,
@@ -233,7 +233,9 @@ export const EvaluacionesController = {
       },
         include: { preguntas: { include: { opciones: true } } },
       });
-      await crearActividadConDestinatarios(tx, { tipo: 'EVALUACION', evaluacionId: registro.id, audiencia });
+      if (audiencia !== undefined) {
+        await crearActividadConDestinatarios(tx, { tipo: 'EVALUACION', evaluacionId: registro.id, audiencia });
+      }
       return registro;
     });
     void notificarEventoMovil({ clase: 'evaluacion', id: evaluacion.id, token: evaluacion.id, titulo: evaluacion.titulo, descripcion: evaluacion.descripcion });

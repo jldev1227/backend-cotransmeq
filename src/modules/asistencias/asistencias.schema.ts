@@ -27,7 +27,7 @@ export const createFormularioAsistenciaSchema = z.object({
   lugar_sede: z.string().max(255).optional(),
   nombre_instructor: z.string().max(255).optional(),
   observaciones: z.string().optional(),
-  audiencia: audienciaSchema.default({ modo: 'TODOS' })
+  audiencia: audienciaSchema.optional()
 }).refine(
   (data) => {
     // Si tipo_evento es "otro", tipo_evento_otro debe estar presente

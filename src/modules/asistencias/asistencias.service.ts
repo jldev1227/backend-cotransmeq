@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma'
 import crypto from 'crypto'
 import type { CreateFormularioAsistenciaInput, UpdateFormularioAsistenciaInput, CreateRespuestaAsistenciaInput } from './asistencias.schema'
-import { crearActividadConDestinatarios } from '../audiencias/audiencias.service'
+import { buscarActividad, crearActividadConDestinatarios } from '../audiencias/audiencias.service'
 
 /** Filtros del listado: los mismos para la tabla, «Seleccionar todos» y «Descargar todas». */
 export interface FiltrosFormularios {
@@ -97,7 +97,7 @@ export class AsistenciasService {
         lugar_sede: data.lugar_sede,
         nombre_instructor: data.nombre_instructor,
         observaciones: data.observaciones,
-        audiencia: data.audiencia as unknown as Prisma.InputJsonValue,
+        ...(data.audiencia !== undefined ? { audiencia: data.audiencia as unknown as Prisma.InputJsonValue } : {}),
         token,
         creado_por_id: creadoPorId
         },
@@ -116,7 +116,9 @@ export class AsistenciasService {
         }
         }
       })
-      await crearActividadConDestinatarios(tx, { tipo: 'ASISTENCIA', asistenciaId: registro.id, audiencia: data.audiencia })
+      if (data.audiencia !== undefined) {
+        await crearActividadConDestinatarios(tx, { tipo: 'ASISTENCIA', asistenciaId: registro.id, audiencia: data.audiencia })
+      }
       return registro
     })
 
@@ -375,7 +377,7 @@ export class AsistenciasService {
       throw new Error('Ya has enviado una respuesta para este formulario')
     }
 
-    const actividad = await prisma.hseq_actividad.findUnique({ where: { asistencia_id: formularioId } })
+    const actividad = await buscarActividad('ASISTENCIA', formularioId)
     let destinatarioId: string | null = null
     if (actividad?.seguimiento) {
       const documento = data.numero_documento.replace(/\D/g, '')

@@ -46,7 +46,7 @@ export const evaluacionSchema = z.object({
   titulo: z.string().min(1),
   descripcion: z.string().optional().nullable(),
   requiere_firma: z.boolean().default(false),
-  audiencia: audienciaSchema.default({ modo: 'TODOS' }),
+  audiencia: audienciaSchema.optional(),
   preguntas: z.array(preguntaSchema),
 });
 

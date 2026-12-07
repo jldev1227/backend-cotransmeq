@@ -203,7 +203,7 @@ export const EncuestasService = {
         correo_modo: data.correo_modo,
         registrar_origen: data.registrar_origen,
         politica_origen: data.politica_origen,
-        audiencia: data.audiencia as unknown as Prisma.InputJsonValue,
+        ...(data.audiencia !== undefined ? { audiencia: data.audiencia as unknown as Prisma.InputJsonValue } : {}),
         fecha_cierre: fechaCierre(data.fecha_cierre),
         preguntas: data.preguntas as unknown as Prisma.InputJsonValue,
         creado_por_id: usuarioId
@@ -215,6 +215,7 @@ export const EncuestasService = {
     const encuesta = await obtener(id)
     if (!['BORRADOR', 'PUBLICADA', 'CERRADA'].includes(encuesta.estado)) throw new EncuestaError('ESTADO_INVALIDO', 'No se puede editar esta encuesta', 409)
     const data = encuestaSchema.parse(entrada)
+    const actividad = await buscarActividad('ENCUESTA', id)
     const actualizada = await prisma.encuesta.update({
       where: { id },
       data: {
@@ -225,8 +226,8 @@ export const EncuestasService = {
         correo_modo: data.correo_modo,
         registrar_origen: data.registrar_origen,
         politica_origen: data.politica_origen,
-        audiencia: (await buscarActividad('ENCUESTA', id))?.seguimiento
-          ? encuesta.audiencia as Prisma.InputJsonValue
+        audiencia: actividad?.seguimiento || data.audiencia === undefined
+          ? undefined
           : data.audiencia as unknown as Prisma.InputJsonValue,
         fecha_cierre: fechaCierre(data.fecha_cierre),
         preguntas: data.preguntas as unknown as Prisma.InputJsonValue
@@ -247,7 +248,9 @@ export const EncuestasService = {
     }
     const publicada = await prisma.$transaction(async (tx) => {
       const actualizada = await tx.encuesta.update({ where: { id }, data: { estado: 'PUBLICADA', publicado_at: new Date() } })
-      await crearActividadConDestinatarios(tx, { tipo: 'ENCUESTA', encuestaId: id, audiencia: encuesta.audiencia })
+      if (encuesta.audiencia !== null && encuesta.audiencia !== undefined) {
+        await crearActividadConDestinatarios(tx, { tipo: 'ENCUESTA', encuestaId: id, audiencia: encuesta.audiencia })
+      }
       return actualizada
     })
     notificarActualizacion(publicada)
@@ -322,7 +325,9 @@ export const EncuestasService = {
         correo_modo: original.correo_modo,
         registrar_origen: original.registrar_origen,
         politica_origen: original.politica_origen,
-        audiencia: original.audiencia as Prisma.InputJsonValue,
+        ...(original.audiencia !== null && original.audiencia !== undefined
+          ? { audiencia: original.audiencia as Prisma.InputJsonValue }
+          : {}),
         preguntas: original.preguntas as Prisma.InputJsonValue,
         creado_por_id: usuarioId
       }

@@ -70,7 +70,15 @@ export async function sembrarUsuario(etiqueta: string): Promise<UsuarioSembrado>
 
 /** Borra SOLO los usuarios sembrados por estos tests. */
 export async function limpiarUsuariosSembrados(): Promise<void> {
-	await prisma.usuarios.deleteMany({ where: { correo: { contains: MARCA_USUARIO } } })
+	const usuarios = await prisma.usuarios.findMany({
+		where: { correo: { contains: MARCA_USUARIO } },
+		select: { id: true }
+	})
+	const ids = usuarios.map((usuario) => usuario.id)
+	if (!ids.length) return
+	// Las notificaciones tienen una FK restrictiva hacia usuarios.
+	await prisma.notificacion.deleteMany({ where: { usuario_id: { in: ids } } })
+	await prisma.usuarios.deleteMany({ where: { id: { in: ids } } })
 }
 
 export async function cerrarPrisma(): Promise<void> {

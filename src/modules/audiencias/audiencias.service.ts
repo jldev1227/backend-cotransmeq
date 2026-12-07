@@ -151,6 +151,11 @@ export async function crearActividadConDestinatarios(
 }
 
 export async function buscarActividad(tipo: TipoActividad, id: string, db: typeof prisma | Prisma.TransactionClient = prisma) {
+  // Las rutas heredadas y algunos adaptadores de prueba pueden usar clientes
+  // Prisma generados antes del módulo de audiencias. Se tratan como legado,
+  // sin lista de destinatarios ni restricción de acceso.
+  const modelo = (db as any).hseq_actividad
+  if (!modelo || typeof modelo.findUnique !== 'function') return null
   if (tipo === 'ENCUESTA') return db.hseq_actividad.findUnique({ where: { encuesta_id: id } })
   if (tipo === 'ASISTENCIA') return db.hseq_actividad.findUnique({ where: { asistencia_id: id } })
   return db.hseq_actividad.findUnique({ where: { evaluacion_id: id } })

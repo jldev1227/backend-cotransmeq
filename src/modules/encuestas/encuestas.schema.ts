@@ -45,7 +45,7 @@ export const encuestaSchema = z.object({
   correo_modo: z.enum(['NO', 'OPCIONAL', 'OBLIGATORIO']).default('NO'),
   registrar_origen: z.boolean().default(false),
   politica_origen: z.enum(['PERMITIR', 'MARCAR', 'BLOQUEAR_HUELLA']).default('PERMITIR'),
-  audiencia: audienciaSchema.default({ modo: 'TODOS' }),
+  audiencia: audienciaSchema.optional(),
   fecha_cierre: z.string().datetime({ offset: true }).nullable().optional(),
   preguntas: z.array(preguntaSchema).max(80).default([])
 }).superRefine((e, ctx) => {
