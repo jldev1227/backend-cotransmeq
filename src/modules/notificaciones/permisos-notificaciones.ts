@@ -54,6 +54,7 @@ const FILTROS_POR_MODULO: Record<string, Prisma.notificacionWhereInput[]> = {
     { referencia_tipo: { startsWith: 'doccond:' } },
     { referencia_tipo: { startsWith: 'simit:con:' } },
   ],
+  capacitaciones: [{ referencia_tipo: { in: ['MOVIL_ENCUESTA', 'MOVIL_ASISTENCIA'] } }],
   'liquidaciones-servicios': [
     { referencia_tipo: { startsWith: 'factura:' } },
     { tipo: { in: TIPOS_LIQUIDACIONES as any } },
@@ -70,6 +71,7 @@ function normalizarAreas(usuario: UsuarioPermisosNotificacion): Area[] {
 /** Resuelve una notificación al permiso de ruta que protege su destino. */
 export function moduloDeNotificacion(notificacion: NotificacionConReferencia): string | null {
   const referencia = notificacion.referencia_tipo ?? ''
+  if (referencia === 'MOVIL_ENCUESTA' || referencia === 'MOVIL_ASISTENCIA') return 'capacitaciones'
   if (referencia === 'HSEQ_MI_ACTIVIDAD' || referencia === 'HSEQ_ASIGNACION') return 'mis-actividades'
   if (referencia === 'HSEQ_REVISION') return 'plan-trabajo'
   if (referencia === 'servicio') return 'servicios'
@@ -110,6 +112,9 @@ export function puedeRecibirNotificacion(
   usuario: UsuarioPermisosNotificacion,
   notificacion: NotificacionConReferencia,
 ): boolean {
+  /// Las encuestas y asistencias son participables desde cualquier cuenta móvil;
+  /// el registro ya está aislado por usuario_id y no abre módulos de gestión.
+  if (['MOVIL_ENCUESTA', 'MOVIL_ASISTENCIA'].includes(notificacion.referencia_tipo ?? '')) return true
   const modulo = moduloDeNotificacion(notificacion)
   if (!modulo) return false
 
@@ -127,5 +132,6 @@ export function filtroNotificacionesPermitidas(
     .flatMap(([modulo]) => FILTROS_POR_MODULO[modulo] ?? [])
 
   // Un filtro vacío no debe volverse «sin filtro»: eso expondría avisos antiguos.
-  return filtros.length ? { OR: filtros } : { referencia_tipo: '__sin_permiso__' }
+  const participacionMovil = { referencia_tipo: { in: ['MOVIL_ENCUESTA', 'MOVIL_ASISTENCIA'] } }
+  return filtros.length ? { OR: [...filtros, participacionMovil] } : participacionMovil
 }

@@ -1,5 +1,7 @@
 # Evaluaciones
 
+Las evaluaciones nuevas pueden convocar a todos o a grupos específicos. Las apps solo listan las asignadas y el panel muestra el padrón, respuestas, vencimientos y justificaciones. Consulta [audiencias y diligenciamientos](./audiencias.md).
+
 `/api/evaluaciones` y `/api/public/evaluaciones` · código en [`src/modules/evaluaciones/`](../../src/modules/evaluaciones/) · permiso [`evaluaciones`](../permisos.md#catálogo-de-módulos)
 
 Cuestionarios de capacitación que HSEQ arma y comparte por enlace; quien

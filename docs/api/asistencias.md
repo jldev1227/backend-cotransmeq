@@ -1,5 +1,7 @@
 # Asistencias
 
+Las asistencias nuevas permiten fijar una audiencia y consultar el padrón convocado. Revisa [audiencias y diligenciamientos](./audiencias.md) para el formato, seguimiento, estados y justificación de ausencias.
+
 `/api/asistencias` y `/api/public/asistencias` · código en [`src/modules/asistencias/`](../../src/modules/asistencias/) · permiso [`asistencias`](../permisos.md#catálogo-de-módulos)
 
 Listas de asistencia a capacitaciones, charlas, reuniones y demás eventos de

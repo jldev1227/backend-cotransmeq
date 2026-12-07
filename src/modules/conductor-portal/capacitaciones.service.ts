@@ -10,6 +10,7 @@ import {
 } from '../evaluaciones/registrar-resultado'
 import { barajar } from '../evaluaciones/evaluacion-publica'
 import { sopaParaPublico, type ConfigSopa } from '../evaluaciones/sopa-letras'
+import { AudienciaError, marcarDestinatarioCompletado, validarDestinatario, type TipoPersona } from '../audiencias/audiencias.service'
 
 /**
  * Asistencias y evaluaciones de capacitación desde la app: la del conductor y la de los usuarios
@@ -43,6 +44,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Quien firma o responde desde la app, sea conductor o usuario administrativo. */
 export interface Persona {
+  tipo: TipoPersona
+  id: string
   /** Va en `device_fingerprint`: identifica las filas hechas desde la app. */
   huella: string
   nombre_completo: string
@@ -78,6 +81,8 @@ export async function personaConductor(conductorId: string): Promise<Persona> {
   })
   if (!c) throw new CapacitacionesError('Conductor no encontrado', 404)
   return {
+    tipo: 'CONDUCTOR',
+    id: c.id,
     huella: `portal-conductor:${c.id}`,
     nombre_completo: `${c.nombre} ${c.apellido}`.trim(),
     numero_documento: c.numero_identificacion || null,
@@ -96,6 +101,8 @@ export async function personaUsuario(usuarioId: string): Promise<Persona> {
   })
   if (!u) throw new CapacitacionesError('Usuario no encontrado', 404)
   return {
+    tipo: 'ADMINISTRATIVO',
+    id: u.id,
     huella: `app-usuario:${u.id}`,
     nombre_completo: u.nombre.trim(),
     numero_documento: u.numero_documento || null,
@@ -176,6 +183,15 @@ function resumenAsistencia(f: Formulario) {
 const puntajeMaximo = (preguntas: { puntaje: number }[]) =>
   preguntas.reduce((suma, p) => suma + p.puntaje, 0)
 
+async function asegurarAcceso(persona: Persona, tipo: 'ASISTENCIA' | 'EVALUACION', id: string) {
+  try {
+    return await validarDestinatario(tipo, id, { tipo: persona.tipo, id: persona.id })
+  } catch (error) {
+    if (error instanceof AudienciaError) throw new CapacitacionesError(error.message, error.status)
+    throw error
+  }
+}
+
 export async function listarCapacitaciones(persona: Persona) {
   const filtro = dePersona(persona)
 
@@ -184,6 +200,11 @@ export async function listarCapacitaciones(persona: Persona) {
       where: {
         activo: true,
         deleted_at: null,
+        OR: [
+          { actividad_hseq: null },
+          { actividad_hseq: { is: { seguimiento: false } } },
+          { actividad_hseq: { is: { seguimiento: true, destinatarios: { some: { persona_tipo: persona.tipo, persona_id: persona.id, estado: 'PENDIENTE' } } } } }
+        ],
         /// Todas las que se dictaron desde que entró (no solo las de hoy) y siguen abiertas: las
         /// cerradas ya no reciben firmas. Sin fecha de ingreso conocida, solo las de estos días.
         fecha: { gte: persona.fecha_ingreso ? inicioDelDia(persona.fecha_ingreso) : diaBogota(-1), lte: diaBogota(1) },
@@ -263,6 +284,8 @@ export async function listarCapacitaciones(persona: Persona) {
   for (const f of formaciones) {
     const e = f.evaluacion
     if (!e || pendientesVistas.has(e.id)) continue
+    const destino = await asegurarAcceso(persona, 'EVALUACION', e.id)
+    if (destino && destino.destinatario.estado !== 'PENDIENTE') continue
     pendientesVistas.add(e.id)
     evaluacionesPendientes.push({
       id: e.id,
@@ -280,7 +303,12 @@ export async function listarCapacitaciones(persona: Persona) {
     where: {
       deleted_at: null,
       created_at: { gte: diaBogota(-DIAS_EVALUACION_ABIERTA) },
-      id: { notIn: [...evaluacionesVistas, ...pendientesVistas] }
+      id: { notIn: [...evaluacionesVistas, ...pendientesVistas] },
+      OR: [
+        { actividad_hseq: null },
+        { actividad_hseq: { is: { seguimiento: false } } },
+        { actividad_hseq: { is: { seguimiento: true, destinatarios: { some: { persona_tipo: persona.tipo, persona_id: persona.id, estado: 'PENDIENTE' } } } } }
+      ]
     },
     select: {
       id: true,
@@ -348,6 +376,7 @@ async function firmaVisible(formularioId: string, persona: Persona) {
 
 export async function obtenerAsistencia(token: string, persona: Persona) {
   const formulario = await formularioPorToken(token)
+  await asegurarAcceso(persona, 'ASISTENCIA', formulario.id)
   const firma = await firmaVisible(formulario.id, persona)
   return {
     asistencia: { ...resumenAsistencia(formulario), activo: formulario.activo },
@@ -366,6 +395,7 @@ export async function firmarAsistencia(
   meta: MetaPeticion
 ) {
   const formulario = await formularioPorToken(token)
+  await asegurarAcceso(persona, 'ASISTENCIA', formulario.id)
   if (!formulario.activo) {
     throw new CapacitacionesError('Esta asistencia ya no está disponible', 403)
   }
@@ -403,6 +433,7 @@ export async function firmarAsistencia(
     if (err?.code === 'P2002') throw new CapacitacionesError('Ya firmaste esta asistencia', 409, 'YA_REGISTRADA')
     throw err
   }
+  await marcarDestinatarioCompletado('ASISTENCIA', formulario.id, { tipo: persona.tipo, id: persona.id })
 
   // Mismo evento que la firma desde la web pública
   try {
@@ -496,6 +527,7 @@ function detalleDeRespuestas(
 
 export async function obtenerEvaluacion(id: string, persona: Persona) {
   const evaluacion = await evaluacionVigente(id)
+  await asegurarAcceso(persona, 'EVALUACION', evaluacion.id)
   const maximo = puntajeMaximo(evaluacion.preguntas)
   const resultado = await resultadoVisible(evaluacion.id, persona)
 
@@ -549,6 +581,7 @@ export async function responderEvaluacion(
   meta: MetaPeticion
 ) {
   const evaluacion = await evaluacionVigente(id)
+  await asegurarAcceso(persona, 'EVALUACION', evaluacion.id)
   if (await resultadoDePersona(evaluacion.id, persona)) {
     throw new CapacitacionesError('Ya respondiste esta evaluación', 409, 'YA_REGISTRADA')
   }
@@ -579,6 +612,7 @@ export async function responderEvaluacion(
     if (error instanceof OpcionDesconocidaError) throw new CapacitacionesError(error.message, 409)
     throw error
   }
+  await marcarDestinatarioCompletado('EVALUACION', evaluacion.id, { tipo: persona.tipo, id: persona.id })
 
   return {
     puntaje_total: resultado.puntaje_total,

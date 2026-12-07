@@ -92,6 +92,7 @@ import { capacitacionesRoutes, capacitacionesPublicRoutes } from './modules/capa
 import { mapsRoutes } from './modules/maps/maps.routes'
 import { solicitudesWebPublicRoutes, solicitudesWebRoutes } from './modules/solicitudes-web/solicitudes-web.routes'
 import { encuestasPublicRoutes, encuestasRoutes } from './modules/encuestas/encuestas.routes'
+import { audienciasRoutes } from './modules/audiencias/audiencias.routes'
 import { mantenimientoRoutes } from './modules/mantenimiento/mantenimiento.routes'
 import { simitRoutes } from './modules/simit/simit.routes'
 import { analiticaIndividualRoutes } from './modules/analitica-individual/analitica-individual.routes'
@@ -313,6 +314,7 @@ export function buildApp() {
     app.register(solicitudesWebRoutes, { prefix: '/api' })
     app.register(encuestasPublicRoutes, { prefix: '/api' })
     app.register(encuestasRoutes, { prefix: '/api' })
+    app.register(audienciasRoutes, { prefix: '/api' })
     app.register(mantenimientoRoutes, { prefix: '/api' })
     app.register(analiticaIndividualRoutes, { prefix: '/api' })
 

@@ -1,6 +1,8 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma'
 import crypto from 'crypto'
 import type { CreateFormularioAsistenciaInput, UpdateFormularioAsistenciaInput, CreateRespuestaAsistenciaInput } from './asistencias.schema'
+import { crearActividadConDestinatarios } from '../audiencias/audiencias.service'
 
 /** Filtros del listado: los mismos para la tabla, «Seleccionar todos» y «Descargar todas». */
 export interface FiltrosFormularios {
@@ -81,8 +83,9 @@ export class AsistenciasService {
     const token = this.generateToken()
     const duracion = this.calcularDuracion(data.hora_inicio, data.hora_finalizacion)
 
-    const formulario = await prisma.formularios_asistencia.create({
-      data: {
+    const formulario = await prisma.$transaction(async (tx) => {
+      const registro = await tx.formularios_asistencia.create({
+        data: {
         tematica: data.tematica,
         objetivo: data.objetivo,
         fecha: new Date(data.fecha),
@@ -94,10 +97,11 @@ export class AsistenciasService {
         lugar_sede: data.lugar_sede,
         nombre_instructor: data.nombre_instructor,
         observaciones: data.observaciones,
+        audiencia: data.audiencia as unknown as Prisma.InputJsonValue,
         token,
         creado_por_id: creadoPorId
-      },
-      include: {
+        },
+        include: {
         creado_por: {
           select: {
             id: true,
@@ -110,7 +114,10 @@ export class AsistenciasService {
             respuestas: true
           }
         }
-      }
+        }
+      })
+      await crearActividadConDestinatarios(tx, { tipo: 'ASISTENCIA', asistenciaId: registro.id, audiencia: data.audiencia })
+      return registro
     })
 
     // Serializar fechas a ISO strings
@@ -368,20 +375,43 @@ export class AsistenciasService {
       throw new Error('Ya has enviado una respuesta para este formulario')
     }
 
-    // Crear la respuesta
-    const respuesta = await prisma.respuestas_asistencia.create({
-      data: {
-        formulario_id: formularioId,
-        nombre_completo: data.nombre_completo,
-        numero_documento: data.numero_documento,
-        cargo: data.cargo,
-        numero_telefono: data.numero_telefono,
-        pertenece_comite: data.pertenece_comite ?? null,
-        firma: data.firma,
-        ip_address: ipAddress,
-        user_agent: userAgent,
-        device_fingerprint: data.device_fingerprint
+    const actividad = await prisma.hseq_actividad.findUnique({ where: { asistencia_id: formularioId } })
+    let destinatarioId: string | null = null
+    if (actividad?.seguimiento) {
+      const documento = data.numero_documento.replace(/\D/g, '')
+      const candidatos = await prisma.hseq_actividad_destinatario.findMany({
+        where: { actividad_id: actividad.id, estado: 'PENDIENTE', persona_documento: { not: null } },
+        select: { id: true, persona_documento: true }
+      })
+      const coincidencias = candidatos.filter((x) => (x.persona_documento ?? '').replace(/\D/g, '') === documento)
+      if (coincidencias.length !== 1) {
+        throw new Error(coincidencias.length ? 'La identificación coincide con más de un destinatario; firma desde la app con tu sesión' : 'Esta asistencia está dirigida a un grupo específico. Verifica que tu identificación esté en la convocatoria')
       }
+      destinatarioId = coincidencias[0].id
+    }
+
+    const respuesta = await prisma.$transaction(async (tx) => {
+      if (destinatarioId) {
+        const actualizado = await tx.hseq_actividad_destinatario.updateMany({
+          where: { id: destinatarioId, estado: 'PENDIENTE' },
+          data: { estado: 'ASISTIO', respondido_at: new Date() }
+        })
+        if (!actualizado.count) throw new Error('Esta asistencia ya fue registrada para tu convocatoria')
+      }
+      return tx.respuestas_asistencia.create({
+        data: {
+          formulario_id: formularioId,
+          nombre_completo: data.nombre_completo,
+          numero_documento: data.numero_documento,
+          cargo: data.cargo,
+          numero_telefono: data.numero_telefono,
+          pertenece_comite: data.pertenece_comite ?? null,
+          firma: data.firma,
+          ip_address: ipAddress,
+          user_agent: userAgent,
+          device_fingerprint: data.device_fingerprint
+        }
+      })
     })
 
     return respuesta

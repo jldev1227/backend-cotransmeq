@@ -3,7 +3,7 @@
 > Archivo generado por `npm run docs:inventario` (`scripts/docs/inventario-rutas.ts`).
 > No lo edites a mano: regenéralo cuando cambien las rutas.
 
-930 rutas en 68 módulos, más `GET /` (salud) y las que
+935 rutas en 69 módulos, más `GET /` (salud) y las que
 registran los plugins (`OPTIONS *` de CORS y `GET /assets/*`). Cada módulo
 enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
@@ -15,6 +15,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`app-usuarios`](./app-usuarios.md) | 6 |
 | [`asistencias`](./asistencias.md) | 16 |
 | [`asistente`](./asistente.md) | 2 |
+| [`audiencias`](./audiencias.md) | 3 |
 | [`auth`](./auth.md) | 11 |
 | [`canvas-anotaciones`](./canvas-anotaciones.md) | 1 |
 | [`canvas-cambios`](./canvas-cambios.md) | 1 |
@@ -23,7 +24,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`certificados-tributarios`](./certificados-tributarios.md) | 22 |
 | [`clientes`](./clientes.md) | 15 |
 | [`combustible`](./combustible.md) | 11 |
-| [`conductor-portal`](./conductor-portal.md) | 47 |
+| [`conductor-portal`](./conductor-portal.md) | 48 |
 | [`conductores`](./conductores.md) | 14 |
 | [`conductores-documentos`](./conductores-documentos.md) | 6 |
 | [`contabilidad`](./contabilidad.md) | 2 |
@@ -58,7 +59,7 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 | [`mantenimiento`](./mantenimiento.md) | 18 |
 | [`maps`](./maps.md) | 2 |
 | [`mcp`](./mcp.md) | 13 |
-| [`mis-capacitaciones`](./mis-capacitaciones.md) | 5 |
+| [`mis-capacitaciones`](./mis-capacitaciones.md) | 6 |
 | [`municipios`](./municipios.md) | 4 |
 | [`nomina-canvas`](./nomina-canvas.md) | 31 |
 | [`notificaciones`](./notificaciones.md) | 8 |
@@ -160,6 +161,14 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 |---|---|---|
 | POST | `/api/asistente/chat` | `src/modules/asistente/asistente.routes.ts:42` |
 | GET | `/api/asistente/estado` | `src/modules/asistente/asistente.routes.ts:40` |
+
+## audiencias
+
+| Método | Ruta | Declarada en |
+|---|---|---|
+| GET | `/api/audiencias/:tipo/:id` | `src/modules/audiencias/audiencias.routes.ts:40` |
+| PATCH | `/api/audiencias/:tipo/:id/destinatarios/:destinatarioId/justificar` | `src/modules/audiencias/audiencias.routes.ts:49` |
+| GET | `/api/audiencias/catalogo` | `src/modules/audiencias/audiencias.routes.ts:32` |
 
 ## auth
 
@@ -316,53 +325,54 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2389` |
-| POST | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2405` |
-| GET | `/api/conductor-portal/capacitaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2374` |
-| GET | `/api/conductor-portal/desprendibles` | `src/modules/conductor-portal/conductor-portal.routes.ts:392` |
-| GET | `/api/conductor-portal/desprendibles/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:786` |
-| GET | `/api/conductor-portal/desprendibles/:id/datos` | `src/modules/conductor-portal/conductor-portal.routes.ts:543` |
-| POST | `/api/conductor-portal/desprendibles/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:946` |
-| GET | `/api/conductor-portal/desprendibles/:id/pdf` | `src/modules/conductor-portal/conductor-portal.routes.ts:591` |
-| GET | `/api/conductor-portal/dias-laborados/clientes` | `src/modules/conductor-portal/conductor-portal.routes.ts:1938` |
-| GET | `/api/conductor-portal/dias-laborados/corte` | `src/modules/conductor-portal/conductor-portal.routes.ts:1574` |
-| GET | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1586` |
-| POST | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1666` |
-| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha` | `src/modules/conductor-portal/conductor-portal.routes.ts:1791` |
-| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:1921` |
-| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id/complete` | `src/modules/conductor-portal/conductor-portal.routes.ts:1900` |
-| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/init` | `src/modules/conductor-portal/conductor-portal.routes.ts:1884` |
-| GET | `/api/conductor-portal/dias-laborados/vehiculos` | `src/modules/conductor-portal/conductor-portal.routes.ts:1953` |
-| DELETE | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:381` |
-| POST | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:350` |
-| GET | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2426` |
-| POST | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2442` |
+| GET | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2407` |
+| POST | `/api/conductor-portal/asistencias/:token` | `src/modules/conductor-portal/conductor-portal.routes.ts:2423` |
+| GET | `/api/conductor-portal/capacitaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2375` |
+| GET | `/api/conductor-portal/desprendibles` | `src/modules/conductor-portal/conductor-portal.routes.ts:393` |
+| GET | `/api/conductor-portal/desprendibles/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:787` |
+| GET | `/api/conductor-portal/desprendibles/:id/datos` | `src/modules/conductor-portal/conductor-portal.routes.ts:544` |
+| POST | `/api/conductor-portal/desprendibles/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:947` |
+| GET | `/api/conductor-portal/desprendibles/:id/pdf` | `src/modules/conductor-portal/conductor-portal.routes.ts:592` |
+| GET | `/api/conductor-portal/dias-laborados/clientes` | `src/modules/conductor-portal/conductor-portal.routes.ts:1939` |
+| GET | `/api/conductor-portal/dias-laborados/corte` | `src/modules/conductor-portal/conductor-portal.routes.ts:1575` |
+| GET | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1587` |
+| POST | `/api/conductor-portal/dias-laborados/registros` | `src/modules/conductor-portal/conductor-portal.routes.ts:1667` |
+| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha` | `src/modules/conductor-portal/conductor-portal.routes.ts:1792` |
+| DELETE | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:1922` |
+| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/:id/complete` | `src/modules/conductor-portal/conductor-portal.routes.ts:1901` |
+| POST | `/api/conductor-portal/dias-laborados/registros/:fecha/adjuntos/init` | `src/modules/conductor-portal/conductor-portal.routes.ts:1885` |
+| GET | `/api/conductor-portal/dias-laborados/vehiculos` | `src/modules/conductor-portal/conductor-portal.routes.ts:1954` |
+| DELETE | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:382` |
+| POST | `/api/conductor-portal/dispositivos-push` | `src/modules/conductor-portal/conductor-portal.routes.ts:351` |
+| GET | `/api/conductor-portal/encuestas` | `src/modules/conductor-portal/conductor-portal.routes.ts:2391` |
+| GET | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2444` |
+| POST | `/api/conductor-portal/evaluaciones/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2460` |
 | GET | `/api/conductor-portal/extractos` | `src/modules/conductor-portal/extractos-portal.routes.ts:42` |
 | GET | `/api/conductor-portal/extractos/:id` | `src/modules/conductor-portal/extractos-portal.routes.ts:50` |
 | GET | `/api/conductor-portal/extractos/:id/pdf` | `src/modules/conductor-portal/extractos-portal.routes.ts:61` |
-| GET | `/api/conductor-portal/notificaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:1969` |
-| POST | `/api/conductor-portal/notificaciones/:id/leida` | `src/modules/conductor-portal/conductor-portal.routes.ts:2086` |
-| GET | `/api/conductor-portal/notificaciones/historial` | `src/modules/conductor-portal/conductor-portal.routes.ts:2006` |
-| GET | `/api/conductor-portal/prima/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:674` |
-| GET | `/api/conductor-portal/primas` | `src/modules/conductor-portal/conductor-portal.routes.ts:1141` |
-| GET | `/api/conductor-portal/primas/:id/enriquecida` | `src/modules/conductor-portal/conductor-portal.routes.ts:1337` |
-| GET | `/api/conductor-portal/primas/:id/firma` | `src/modules/conductor-portal/conductor-portal.routes.ts:1474` |
-| POST | `/api/conductor-portal/primas/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:1211` |
-| GET | `/api/conductor-portal/servicios` | `src/modules/conductor-portal/conductor-portal.routes.ts:2109` |
-| GET | `/api/conductor-portal/servicios/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2218` |
-| GET | `/api/conductor-portal/servicios/:id/ejecucion` | `src/modules/conductor-portal/conductor-portal.routes.ts:2571` |
-| POST | `/api/conductor-portal/servicios/:id/iniciar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2587` |
-| POST | `/api/conductor-portal/servicios/:id/liberar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2603` |
-| GET | `/api/conductor-portal/servicios/:id/rastreo` | `src/modules/conductor-portal/conductor-portal.routes.ts:2494` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2515` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/detener` | `src/modules/conductor-portal/conductor-portal.routes.ts:2551` |
-| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/puntos` | `src/modules/conductor-portal/conductor-portal.routes.ts:2531` |
-| POST | `/api/conductor-portal/servicios/:id/recomendaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2619` |
-| GET | `/api/conductor-portal/servicios/:id/via` | `src/modules/conductor-portal/conductor-portal.routes.ts:2329` |
-| POST | `/api/conductor-portal/solicitar-acceso` | `src/modules/conductor-portal/conductor-portal.routes.ts:199` |
+| GET | `/api/conductor-portal/notificaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:1970` |
+| POST | `/api/conductor-portal/notificaciones/:id/leida` | `src/modules/conductor-portal/conductor-portal.routes.ts:2087` |
+| GET | `/api/conductor-portal/notificaciones/historial` | `src/modules/conductor-portal/conductor-portal.routes.ts:2007` |
+| GET | `/api/conductor-portal/prima/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:675` |
+| GET | `/api/conductor-portal/primas` | `src/modules/conductor-portal/conductor-portal.routes.ts:1142` |
+| GET | `/api/conductor-portal/primas/:id/enriquecida` | `src/modules/conductor-portal/conductor-portal.routes.ts:1338` |
+| GET | `/api/conductor-portal/primas/:id/firma` | `src/modules/conductor-portal/conductor-portal.routes.ts:1475` |
+| POST | `/api/conductor-portal/primas/:id/firmar` | `src/modules/conductor-portal/conductor-portal.routes.ts:1212` |
+| GET | `/api/conductor-portal/servicios` | `src/modules/conductor-portal/conductor-portal.routes.ts:2110` |
+| GET | `/api/conductor-portal/servicios/:id` | `src/modules/conductor-portal/conductor-portal.routes.ts:2219` |
+| GET | `/api/conductor-portal/servicios/:id/ejecucion` | `src/modules/conductor-portal/conductor-portal.routes.ts:2589` |
+| POST | `/api/conductor-portal/servicios/:id/iniciar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2605` |
+| POST | `/api/conductor-portal/servicios/:id/liberar` | `src/modules/conductor-portal/conductor-portal.routes.ts:2621` |
+| GET | `/api/conductor-portal/servicios/:id/rastreo` | `src/modules/conductor-portal/conductor-portal.routes.ts:2512` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2533` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/detener` | `src/modules/conductor-portal/conductor-portal.routes.ts:2569` |
+| POST | `/api/conductor-portal/servicios/:id/rastreo/sesiones/:sessionId/puntos` | `src/modules/conductor-portal/conductor-portal.routes.ts:2549` |
+| POST | `/api/conductor-portal/servicios/:id/recomendaciones` | `src/modules/conductor-portal/conductor-portal.routes.ts:2637` |
+| GET | `/api/conductor-portal/servicios/:id/via` | `src/modules/conductor-portal/conductor-portal.routes.ts:2330` |
+| POST | `/api/conductor-portal/solicitar-acceso` | `src/modules/conductor-portal/conductor-portal.routes.ts:200` |
 | GET | `/api/conductor-portal/vehiculos/:vehiculoId/documentos/:documentoId/url` | `src/modules/conductor-portal/extractos-portal.routes.ts:82` |
 | GET | `/api/conductor-portal/vehiculos/documentos` | `src/modules/conductor-portal/extractos-portal.routes.ts:74` |
-| GET | `/api/conductor-portal/verificar-token` | `src/modules/conductor-portal/conductor-portal.routes.ts:280` |
+| GET | `/api/conductor-portal/verificar-token` | `src/modules/conductor-portal/conductor-portal.routes.ts:281` |
 
 ## conductores
 
@@ -632,64 +642,64 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/conductor-portal/divulgaciones` | `src/modules/hseq/hseq-mis-actividades.routes.ts:460` |
-| GET | `/api/conductor-portal/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:483` |
-| POST | `/api/conductor-portal/divulgaciones/:id/leida` | `src/modules/hseq/hseq-mis-actividades.routes.ts:475` |
-| GET | `/api/conductor-portal/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:402` |
-| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:410` |
-| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:427` |
-| PUT | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:421` |
-| GET | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:439` |
-| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:415` |
-| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:433` |
-| GET | `/api/hseq/analisis-normativo` | `src/modules/hseq/hseq.routes.ts:614` |
-| PUT | `/api/hseq/analisis-normativo/:requisitoId` | `src/modules/hseq/hseq.routes.ts:625` |
-| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:263` |
-| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:287` |
-| POST | `/api/hseq/archivos/:id/descartar` | `src/modules/hseq/hseq-gestion.routes.ts:166` |
-| PATCH | `/api/hseq/archivos/:id/metadatos` | `src/modules/hseq/hseq-gestion.routes.ts:153` |
-| GET | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:455` |
-| POST | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:490` |
-| DELETE | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:80` |
-| PATCH | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:93` |
-| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | `src/modules/hseq/hseq.routes.ts:567` |
-| GET | `/api/hseq/asignaciones/sugerencias` | `src/modules/hseq/hseq.routes.ts:446` |
-| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:739` |
-| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:362` |
-| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:375` |
-| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:424` |
-| GET | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:644` |
-| POST | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:653` |
-| GET | `/api/hseq/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq.routes.ts:708` |
-| POST | `/api/hseq/divulgaciones/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:673` |
-| POST | `/api/hseq/divulgaciones/:id/cerrar` | `src/modules/hseq/hseq.routes.ts:731` |
-| POST | `/api/hseq/divulgaciones/:id/publicar` | `src/modules/hseq/hseq.routes.ts:714` |
-| POST | `/api/hseq/divulgaciones/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:690` |
-| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:183` |
-| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:202` |
-| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:242` |
-| GET | `/api/hseq/evidencias/:id/detalle` | `src/modules/hseq/hseq-gestion.routes.ts:145` |
-| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:313` |
-| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | `src/modules/hseq/hseq.routes.ts:293` |
-| GET | `/api/hseq/exportar.zip` | `src/modules/hseq/hseq-gestion.routes.ts:182` |
-| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:98` |
-| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:103` |
-| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:326` |
-| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:335` |
-| GET | `/api/hseq/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:402` |
-| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:410` |
-| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:427` |
-| PUT | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:421` |
-| GET | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:439` |
-| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:415` |
-| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:433` |
-| GET | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:593` |
-| POST | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:598` |
-| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:144` |
-| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:156` |
-| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:136` |
-| GET | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:117` |
-| POST | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:122` |
+| GET | `/api/conductor-portal/divulgaciones` | `src/modules/hseq/hseq-mis-actividades.routes.ts:464` |
+| GET | `/api/conductor-portal/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:487` |
+| POST | `/api/conductor-portal/divulgaciones/:id/leida` | `src/modules/hseq/hseq-mis-actividades.routes.ts:479` |
+| GET | `/api/conductor-portal/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:406` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:414` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:431` |
+| PUT | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:425` |
+| GET | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:443` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:419` |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:437` |
+| GET | `/api/hseq/analisis-normativo` | `src/modules/hseq/hseq.routes.ts:616` |
+| PUT | `/api/hseq/analisis-normativo/:requisitoId` | `src/modules/hseq/hseq.routes.ts:627` |
+| POST | `/api/hseq/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:264` |
+| GET | `/api/hseq/archivos/:id/descargar` | `src/modules/hseq/hseq.routes.ts:288` |
+| POST | `/api/hseq/archivos/:id/descartar` | `src/modules/hseq/hseq-gestion.routes.ts:170` |
+| PATCH | `/api/hseq/archivos/:id/metadatos` | `src/modules/hseq/hseq-gestion.routes.ts:157` |
+| GET | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:456` |
+| POST | `/api/hseq/asignaciones` | `src/modules/hseq/hseq.routes.ts:491` |
+| DELETE | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:81` |
+| PATCH | `/api/hseq/asignaciones/:id` | `src/modules/hseq/hseq-gestion.routes.ts:94` |
+| PATCH | `/api/hseq/asignaciones/:id/seguimientos/:seguimientoId` | `src/modules/hseq/hseq.routes.ts:569` |
+| GET | `/api/hseq/asignaciones/sugerencias` | `src/modules/hseq/hseq.routes.ts:447` |
+| GET | `/api/hseq/auditoria` | `src/modules/hseq/hseq.routes.ts:741` |
+| GET | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:363` |
+| POST | `/api/hseq/cronograma` | `src/modules/hseq/hseq.routes.ts:376` |
+| PATCH | `/api/hseq/cronograma/:id` | `src/modules/hseq/hseq.routes.ts:425` |
+| GET | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:646` |
+| POST | `/api/hseq/divulgaciones` | `src/modules/hseq/hseq.routes.ts:655` |
+| GET | `/api/hseq/divulgaciones/:id/archivos/:archivoId/descargar` | `src/modules/hseq/hseq.routes.ts:710` |
+| POST | `/api/hseq/divulgaciones/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:675` |
+| POST | `/api/hseq/divulgaciones/:id/cerrar` | `src/modules/hseq/hseq.routes.ts:733` |
+| POST | `/api/hseq/divulgaciones/:id/publicar` | `src/modules/hseq/hseq.routes.ts:716` |
+| POST | `/api/hseq/divulgaciones/archivos/:id/confirmar` | `src/modules/hseq/hseq.routes.ts:692` |
+| GET | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:184` |
+| POST | `/api/hseq/evidencias` | `src/modules/hseq/hseq.routes.ts:203` |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | `src/modules/hseq/hseq.routes.ts:243` |
+| GET | `/api/hseq/evidencias/:id/detalle` | `src/modules/hseq/hseq-gestion.routes.ts:149` |
+| PATCH | `/api/hseq/evidencias/:id/revision` | `src/modules/hseq/hseq.routes.ts:314` |
+| PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | `src/modules/hseq/hseq.routes.ts:294` |
+| GET | `/api/hseq/exportar.zip` | `src/modules/hseq/hseq-gestion.routes.ts:186` |
+| GET | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:99` |
+| PUT | `/api/hseq/generalidades` | `src/modules/hseq/hseq.routes.ts:104` |
+| GET | `/api/hseq/indicadores` | `src/modules/hseq/hseq.routes.ts:327` |
+| PUT | `/api/hseq/indicadores/:codigo/valores/:vigencia/:mes` | `src/modules/hseq/hseq.routes.ts:336` |
+| GET | `/api/hseq/mis-actividades` | `src/modules/hseq/hseq-mis-actividades.routes.ts:406` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia` | `src/modules/hseq/hseq-mis-actividades.routes.ts:414` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/confirmar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:431` |
+| PUT | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `src/modules/hseq/hseq-mis-actividades.routes.ts:425` |
+| GET | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:443` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/presign` | `src/modules/hseq/hseq-mis-actividades.routes.ts:419` |
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/finalizar` | `src/modules/hseq/hseq-mis-actividades.routes.ts:437` |
+| GET | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:595` |
+| POST | `/api/hseq/normas` | `src/modules/hseq/hseq.routes.ts:600` |
+| GET | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:145` |
+| POST | `/api/hseq/requisitos` | `src/modules/hseq/hseq.routes.ts:157` |
+| GET | `/api/hseq/responsables` | `src/modules/hseq/hseq.routes.ts:137` |
+| GET | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:118` |
+| POST | `/api/hseq/sedes` | `src/modules/hseq/hseq.routes.ts:123` |
 
 ## incidentes
 
@@ -1035,11 +1045,12 @@ enlaza su referencia; ahí están la guarda, los parámetros y las respuestas.
 
 | Método | Ruta | Declarada en |
 |---|---|---|
-| GET | `/api/mis-capacitaciones` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:140` |
-| GET | `/api/mis-capacitaciones/asistencias/:token` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:148` |
-| POST | `/api/mis-capacitaciones/asistencias/:token` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:157` |
-| GET | `/api/mis-capacitaciones/evaluaciones/:id` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:166` |
-| POST | `/api/mis-capacitaciones/evaluaciones/:id` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:175` |
+| GET | `/api/mis-capacitaciones` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:149` |
+| GET | `/api/mis-capacitaciones/asistencias/:token` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:157` |
+| POST | `/api/mis-capacitaciones/asistencias/:token` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:166` |
+| GET | `/api/mis-capacitaciones/encuestas` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:141` |
+| GET | `/api/mis-capacitaciones/evaluaciones/:id` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:175` |
+| POST | `/api/mis-capacitaciones/evaluaciones/:id` | `src/modules/mis-capacitaciones/mis-capacitaciones.routes.ts:184` |
 
 ## municipios
 

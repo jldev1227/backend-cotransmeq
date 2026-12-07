@@ -1,5 +1,7 @@
 # Mis capacitaciones
 
+Asistencias y evaluaciones dirigidas se filtran con el snapshot de destinatarios de [audiencias y diligenciamientos](./audiencias.md); una persona no asignada no puede abrir ni responder esos registros desde la app.
+
 `/api/mis-capacitaciones` · código en [`src/modules/mis-capacitaciones/`](../../src/modules/mis-capacitaciones/) (rutas) y [`src/modules/conductor-portal/capacitaciones.service.ts`](../../src/modules/conductor-portal/capacitaciones.service.ts) (lógica) · sin permiso de módulo en el [catálogo](../permisos.md#catálogo-de-módulos): solo `sesión` (ver [autenticación](../autenticacion.md))
 
 Asistencias y evaluaciones de capacitación para los usuarios del dashboard,
@@ -47,6 +49,10 @@ que un integrador necesita saber:
   del usuario hasta mañana (hora de Bogotá), que aún no firmó; evaluaciones de
   formaciones PESV cuya asistencia ya firmó, más hasta 30 evaluaciones creadas
   en los últimos 30 días, con preguntas, que aún no respondió.
+- Encuestas publicadas y abiertas aparecen en `GET /mis-capacitaciones/encuestas`;
+  al publicar una encuesta se crea un aviso en el inbox móvil de conductores y
+  usuarios administrativos. Las listas de asistencia nuevas también generan
+  aviso al crearlas o al activarlas.
 - **La clave nunca sale**: el detalle de una evaluación no trae `esCorrecta` ni
   `respuestaCorrecta`, en `RELACION` la columna derecha va barajada y en
   `SOPA_LETRAS` no va dónde está cada palabra. Después de responder solo se
@@ -69,6 +75,7 @@ que un integrador necesita saber:
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
 | GET | `/api/mis-capacitaciones` | sesión | Pendientes e historial del usuario |
+| GET | `/api/mis-capacitaciones/encuestas` | sesión | Encuestas publicadas que aceptan respuestas |
 | GET | `/api/mis-capacitaciones/asistencias/:token` | sesión | Una asistencia y si ya la firmó |
 | POST | `/api/mis-capacitaciones/asistencias/:token` | sesión | Firma la asistencia |
 | GET | `/api/mis-capacitaciones/evaluaciones/:id` | sesión | Una evaluación (sin la clave) y su resultado si ya respondió |

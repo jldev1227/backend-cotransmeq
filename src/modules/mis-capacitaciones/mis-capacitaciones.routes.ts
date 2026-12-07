@@ -34,6 +34,7 @@ import {
   responderEvaluacion,
   type Persona
 } from '../conductor-portal/capacitaciones.service'
+import { EncuestasService } from '../encuestas/encuestas.service'
 
 function responderError(request: FastifyRequest, reply: FastifyReply, err: unknown, mensaje: string) {
   if (err instanceof CapacitacionesError) {
@@ -136,6 +137,14 @@ const idParams = { type: 'object', required: ['id'], properties: { id: { type: '
 
 export async function misCapacitacionesRoutes(app: FastifyInstance) {
   app.addHook('onRequest', authMiddleware)
+
+  app.get('/mis-capacitaciones/encuestas', async (request, reply) => {
+    try {
+      return reply.send({ success: true, data: await EncuestasService.disponibles({ tipo: 'ADMINISTRATIVO', id: usuarioId(request) }) })
+    } catch (err) {
+      return responderError(request, reply, err, 'No fue posible consultar las encuestas disponibles')
+    }
+  })
 
   app.get('/mis-capacitaciones', async (request, reply) => {
     try {
