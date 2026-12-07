@@ -75,7 +75,7 @@ export async function notificarEntrega(period: any) {
 }
 
 export async function hseqGestionRoutes(app: FastifyInstance) {
-  const leer = requirePermission('plan-trabajo', 'read')
+  const leer = requirePermission('plan-trabajo', 'limited')
   const escribir = requirePermission('plan-trabajo', 'full')
 
   app.delete('/hseq/asignaciones/:id', { preHandler: escribir }, async (request: any, reply) => {

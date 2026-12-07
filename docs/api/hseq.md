@@ -2,7 +2,7 @@
 
 `/api/hseq` · código en [`src/modules/hseq/`](../../src/modules/hseq/)
 
-La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. Las lecturas requieren `plan-trabajo:read` y las escrituras `plan-trabajo:full`. Perfil, requisitos locales, evidencias y archivos pertenecen a la base/bucket independiente de cada empresa. El seed carga definiciones estáticas del HTML de referencia; no importa nombres, valores, adjuntos ni historiales operativos de ese archivo.
+La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. Las consultas aceptan `plan-trabajo:limited` o superior y la gestión requiere `plan-trabajo:full`. El nivel `limited` puede crear evidencias y subir archivos solo a evidencias creadas por esa misma persona; no puede modificar requisitos o asignaciones, revisar, descartar ni editar evidencias de otras personas. Perfil, requisitos locales, evidencias y archivos pertenecen a la base/bucket independiente de cada empresa. El seed carga definiciones estáticas del HTML de referencia; no importa nombres, valores, adjuntos ni historiales operativos de ese archivo.
 
 ## Relaciones de datos
 
@@ -24,9 +24,9 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | GET | `/api/hseq/requisitos` | lectura | Consulta catálogo y filtros de requisitos |
 | POST | `/api/hseq/requisitos` | escritura | Crea requisitos propios con sus ítems esperados |
 | GET | `/api/hseq/evidencias` | lectura | Consulta por vigencia/estado/búsqueda |
-| POST | `/api/hseq/evidencias` | escritura | Crea evidencia con vínculos e ítems seleccionados |
-| POST | `/api/hseq/evidencias/:id/archivos/presign` | escritura | Firma PUT de archivo privado, hasta 50 MiB |
-| POST | `/api/hseq/archivos/:id/confirmar` | escritura | Comprueba tipo, tamaño y SHA-256 antes de aceptar el archivo |
+| POST | `/api/hseq/evidencias` | `plan-trabajo:limited` | Crea evidencia con vínculos e ítems seleccionados |
+| POST | `/api/hseq/evidencias/:id/archivos/presign` | `plan-trabajo:limited` | Firma PUT de archivo privado, hasta 50 MiB; nivel limitado solo en evidencias propias |
+| POST | `/api/hseq/archivos/:id/confirmar` | `plan-trabajo:limited` | Comprueba tipo, tamaño y SHA-256; nivel limitado solo en evidencias propias |
 | GET | `/api/hseq/archivos/:id/descargar` | lectura | Firma descarga temporal como adjunto |
 | POST | `/api/hseq/archivos/:id/descartar` | escritura | Descarta un archivo verificado con motivo y solicita ajuste si era el último soporte |
 | PATCH | `/api/hseq/evidencias/:id/vinculos/:linkId` | escritura | Actualiza el veredicto por requisito/ítem |
