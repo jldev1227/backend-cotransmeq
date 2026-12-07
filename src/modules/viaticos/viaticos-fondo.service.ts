@@ -44,6 +44,14 @@ export type TipoMovimiento = 'RECARGA' | 'ANTICIPO' | 'GASTO_EMPRESA' | 'AJUSTE'
 const num = (v: Prisma.Decimal | number | null | undefined) => (v === null || v === undefined ? 0 : Number(v))
 const redondear = (v: number) => Math.round(v * 100) / 100
 const moneda = (v: number) => `$${Math.round(v).toLocaleString('es-CO')}`
+const fechaDia = (fecha: Date | null | undefined) => fecha?.toISOString().slice(0, 10) ?? null
+function fechaEnBogota(fecha: Date) {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(fecha)
+  const parte = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((p) => p.type === tipo)?.value ?? ''
+  return `${parte('year')}-${parte('month')}-${parte('day')}`
+}
 
 /** ¿Lo que entrega este usuario sale del fondo del área? Operaciones sin administración. */
 export async function requiereFondo(usuarioId: string, tx: Tx | typeof prisma = prisma): Promise<boolean> {
@@ -91,8 +99,8 @@ export async function estadoFondo(usuarioId: string) {
       where: { fondo: FONDO },
       orderBy: { created_at: 'asc' },
       include: {
-        anticipo: { select: { id: true, concepto: true, conductor: { select: { nombre: true, apellido: true } }, vehiculo: { select: { placa: true } } } },
-        gasto_empresa: { select: { id: true, categoria: true, descripcion: true } },
+        anticipo: { select: { id: true, concepto: true, fecha: true, conductor: { select: { nombre: true, apellido: true } }, vehiculo: { select: { placa: true } } } },
+        gasto_empresa: { select: { id: true, categoria: true, descripcion: true, fecha: true } },
         usuario: { select: { nombre: true } }
       }
     })
@@ -108,7 +116,7 @@ export async function estadoFondo(usuarioId: string) {
     acumulado = redondear(acumulado + valor)
     if (m.tipo === 'RECARGA') {
       base = acumulado
-      ultimaRecarga = { valor, fecha: m.created_at.toISOString(), por: m.usuario?.nombre ?? null }
+      ultimaRecarga = { valor, fecha: fechaDia(m.fecha_recibido) ?? fechaEnBogota(m.created_at), por: m.usuario?.nombre ?? null }
       corte.recibido = redondear(corte.recibido + valor)
     } else if (m.tipo === 'ANTICIPO') corte.anticipos = redondear(corte.anticipos - valor)
     else if (m.tipo === 'GASTO_EMPRESA') corte.gastos = redondear(corte.gastos - valor)
@@ -148,6 +156,14 @@ export async function estadoFondo(usuarioId: string) {
         valor: num(m.valor),
         observaciones: m.observaciones,
         fecha: m.created_at.toISOString(),
+        fecha_operacion: m.tipo === 'RECARGA'
+          ? fechaDia(m.fecha_recibido) ?? fechaEnBogota(m.created_at)
+          : m.anticipo
+            ? fechaDia(m.anticipo.fecha) ?? fechaEnBogota(m.created_at)
+            : m.gasto_empresa
+              ? fechaDia(m.gasto_empresa.fecha) ?? fechaEnBogota(m.created_at)
+              : fechaEnBogota(m.created_at),
+        fecha_recibido: m.tipo === 'RECARGA' ? fechaDia(m.fecha_recibido) : null,
         registrado_por: m.usuario?.nombre ?? null,
         /// Lo que se registra a mano (el saldo recibido, una corrección) se puede editar; lo de un
         /// anticipo o gasto se corrige editando ese anticipo o gasto.
@@ -165,8 +181,14 @@ export async function estadoFondo(usuarioId: string) {
   }
 }
 
+const fechaRecibidoSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'indica una fecha válida').refine((valor) => {
+  const fecha = new Date(`${valor}T00:00:00.000Z`)
+  return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor
+}, 'indica una fecha válida')
+
 const recargaSchema = z.object({
   valor: z.coerce.number().positive('debe ser mayor que cero').max(9_999_999_999, 'es demasiado grande'),
+  fecha_recibido: fechaRecibidoSchema,
   observaciones: z.string().trim().max(500).optional().nullable()
 })
 
@@ -176,7 +198,11 @@ export async function registrarRecarga(usuarioId: string, body: unknown) {
   await prisma.$transaction(async (tx) => {
     await bloquearFondo(tx)
     await tx.viatico_fondo_movimiento.create({
-      data: { fondo: FONDO, usuario_id: usuarioId, tipo: 'RECARGA', valor: input.valor, observaciones: input.observaciones || null, creado_por_id: usuarioId }
+      data: {
+        fondo: FONDO, usuario_id: usuarioId, tipo: 'RECARGA', valor: input.valor,
+        fecha_recibido: new Date(`${input.fecha_recibido}T00:00:00.000Z`),
+        observaciones: input.observaciones || null, creado_por_id: usuarioId
+      }
     })
   })
   return estadoFondo(usuarioId)
@@ -232,6 +258,7 @@ export async function editarMovimiento(usuarioId: string, id: string, body: unkn
       throw new ViaticosError('Este movimiento viene de un anticipo o un gasto: corrígelo editando ese anticipo o gasto.', 409, 'MOVIMIENTO_NO_EDITABLE')
     }
     const input = actual.tipo === 'RECARGA' ? parsear(recargaSchema, body) : parsear(ajusteSchema, body)
+    const fechaRecibido = actual.tipo === 'RECARGA' ? (input as z.infer<typeof recargaSchema>).fecha_recibido : null
     const diferencia = redondear(input.valor - num(actual.valor))
     if (diferencia < 0) {
       const disponible = await saldo(tx)
@@ -243,7 +270,14 @@ export async function editarMovimiento(usuarioId: string, id: string, body: unkn
         )
       }
     }
-    await tx.viatico_fondo_movimiento.update({ where: { id }, data: { valor: input.valor, observaciones: input.observaciones || null } })
+    await tx.viatico_fondo_movimiento.update({
+      where: { id },
+      data: {
+        valor: input.valor,
+        observaciones: input.observaciones || null,
+        ...(fechaRecibido ? { fecha_recibido: new Date(`${fechaRecibido}T00:00:00.000Z`) } : {})
+      }
+    })
     logger.info(
       { type: 'viatico-fondo-movimiento-editado', id, usuarioId, antes: { valor: num(actual.valor), observaciones: actual.observaciones }, despues: input },
       '[viaticos] movimiento del fondo editado'
@@ -300,8 +334,8 @@ export async function consolidadoFondo(desde: unknown, hasta: unknown) {
     where: { fondo: FONDO, created_at: { lte: fin } },
     orderBy: { created_at: 'asc' },
     include: {
-      anticipo: { select: { id: true, concepto: true, conductor: { select: { nombre: true, apellido: true } }, vehiculo: { select: { placa: true } } } },
-      gasto_empresa: { select: { id: true, categoria: true, descripcion: true, beneficiario: true } },
+      anticipo: { select: { id: true, concepto: true, fecha: true, conductor: { select: { nombre: true, apellido: true } }, vehiculo: { select: { placa: true } } } },
+      gasto_empresa: { select: { id: true, categoria: true, descripcion: true, beneficiario: true, fecha: true } },
       usuario: { select: { nombre: true } }
     }
   })
@@ -311,6 +345,7 @@ export async function consolidadoFondo(desde: unknown, hasta: unknown) {
     id: string
     tipo: TipoMovimiento
     fecha: string
+    fecha_operacion: string
     detalle: string
     entra: number
     sale: number
@@ -350,6 +385,13 @@ export async function consolidadoFondo(desde: unknown, hasta: unknown) {
       id: m.id,
       tipo,
       fecha: m.created_at.toISOString(),
+      fecha_operacion: tipo === 'RECARGA'
+        ? fechaDia(m.fecha_recibido) ?? fechaEnBogota(m.created_at)
+        : m.anticipo
+          ? fechaDia(m.anticipo.fecha) ?? fechaEnBogota(m.created_at)
+          : m.gasto_empresa
+            ? fechaDia(m.gasto_empresa.fecha) ?? fechaEnBogota(m.created_at)
+            : fechaEnBogota(m.created_at),
       detalle,
       entra: valor > 0 ? valor : 0,
       sale: valor < 0 ? -valor : 0,

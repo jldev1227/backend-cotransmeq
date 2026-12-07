@@ -273,17 +273,17 @@ del más reciente al más antiguo; `editable` marca las recargas y ajustes manua
 400 `DATOS_INVALIDOS` si faltan o están al revés.
 
 **Respuesta 200** — `data`:
-`{ fondo, desde, hasta, saldo_inicial, saldo_final, totales: { recibido, anticipos, gastos, ajustes, reversos, cierres }, cierres: [{ id, fecha, restante, por, observaciones }], movimientos: [{ id, tipo, fecha, detalle, entra, sale, saldo_antes, saldo_despues, registrado_por, observaciones }] }`.
+`{ fondo, desde, hasta, saldo_inicial, saldo_final, totales: { recibido, anticipos, gastos, ajustes, reversos, cierres }, cierres: [{ id, fecha, restante, por, observaciones }], movimientos: [{ id, tipo, fecha, fecha_operacion, detalle, entra, sale, saldo_antes, saldo_despues, registrado_por, observaciones }] }`.
 Es lo que alimenta el PDF del consolidado.
 
 ### `POST /api/viaticos/fondo/recargas`, `POST /api/viaticos/fondo/ajustes`, `POST /api/viaticos/fondo/cierres` y `PATCH /api/viaticos/fondo/movimientos/:id`
 
 | Ruta | Body | Reglas |
 |---|---|---|
-| `recargas` | `{ valor > 0, observaciones? (≤ 500) }` | El saldo que recibió el área. No cierra el corte |
+| `recargas` | `{ valor > 0, fecha_recibido: YYYY-MM-DD, observaciones? (≤ 500) }` | El saldo que recibió el área. No cierra el corte |
 | `ajustes` | `{ valor ≠ 0 (con signo), observaciones (5–500, obligatorio) }` | Restar no puede dejar el saldo negativo (409 `FONDO_INSUFICIENTE`) |
 | `cierres` | `{ observaciones? (≤ 500) }` | No mueve dinero. 409 `CORTE_VACIO` sin movimientos, `CORTE_YA_CERRADO` si el último ya es un cierre |
-| `movimientos/:id` | El de `recargas` si el movimiento es una recarga; el de `ajustes` si es un ajuste | Solo movimientos manuales (409 `MOVIMIENTO_NO_EDITABLE` si vienen de un anticipo o gasto). Bajar el valor no puede dejar el saldo negativo |
+| `movimientos/:id` | El de `recargas` si el movimiento es una recarga (incluye `fecha_recibido`); el de `ajustes` si es un ajuste | Solo movimientos manuales (409 `MOVIMIENTO_NO_EDITABLE` si vienen de un anticipo o gasto). Bajar el valor no puede dejar el saldo negativo |
 
 Las tres primeras responden 201 y la última 200, todas con el estado del fondo
 (forma de `GET /api/viaticos/fondo`) en `data`.
