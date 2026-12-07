@@ -181,6 +181,106 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.status(201).send({ success: true, data: requisito })
   })
 
+  app.patch('/hseq/requisitos/:id', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    const body = request.body as any
+    const requisito = await db.$transaction(async (tx: any) => {
+      const actual = await tx.hseq_requisito.findUnique({
+        where: { id: request.params.id },
+        include: { items: true, normas: true },
+      })
+      if (!actual) fail('No se encontró el requisito.', 404)
+
+      const nombre = body?.nombre === undefined ? actual.nombre : String(body.nombre).trim()
+      if (!nombre) fail('El requisito necesita un nombre.')
+      const updated = await tx.hseq_requisito.update({
+        where: { id: actual.id },
+        data: {
+          elemento: body?.elemento === undefined ? actual.elemento : (String(body.elemento).trim().slice(0, 100) || null),
+          numeral: body?.numeral === undefined ? actual.numeral : (String(body.numeral).trim().slice(0, 120) || null),
+          nombre,
+          descripcion: body?.descripcion === undefined ? actual.descripcion : (String(body.descripcion).trim() || null),
+          tipo_evidencia: body?.tipo_evidencia === undefined ? actual.tipo_evidencia : (String(body.tipo_evidencia).trim().slice(0, 100) || null),
+          frecuencia: body?.frecuencia === undefined ? actual.frecuencia : (String(body.frecuencia).trim().slice(0, 100) || null),
+          activo: body?.activo === undefined ? actual.activo : Boolean(body.activo),
+        },
+      })
+
+      if (Array.isArray(body?.items)) {
+        const expected = body.items.map((item: any, orden: number) => ({
+          id: item && typeof item === 'object' ? String(item.id ?? '') : '',
+          nombre: String(item && typeof item === 'object' ? item.nombre ?? '' : item ?? '').trim(),
+          tipo_evidencia: String(item && typeof item === 'object' ? item.tipo_evidencia ?? body.tipo_evidencia ?? '' : body.tipo_evidencia ?? '').trim().slice(0, 100) || null,
+          orden,
+        })).filter((item: any) => item.nombre)
+        if (!expected.length) fail('Agrega al menos una evidencia esperada.')
+        const names = expected.map((item: any) => item.nombre.toLocaleLowerCase('es'))
+        if (new Set(names).size !== names.length) fail('No repitas evidencias esperadas en el mismo requisito.')
+
+        const existing = actual.items as any[]
+        const usados = new Set<string>()
+        const conservar: Array<{ item: any; id: string }> = []
+        const crear: any[] = []
+        for (const item of expected) {
+          let match: any
+          if (item.id) {
+            match = existing.find((row) => row.id === item.id)
+            if (!match) fail('Una evidencia no pertenece al requisito seleccionado.')
+          } else {
+            match = existing.find((row) => !usados.has(row.id) && row.nombre === item.nombre)
+          }
+          if (match) {
+            usados.add(match.id)
+            conservar.push({ item, id: match.id })
+          } else crear.push(item)
+        }
+
+        await tx.hseq_requisito_item.updateMany({
+          where: { requisito_id: updated.id, id: { notIn: [...usados] } },
+          data: { activo: false },
+        })
+        for (const { item, id } of conservar) {
+          await tx.hseq_requisito_item.update({
+            where: { id },
+            data: { nombre: item.nombre, tipo_evidencia: item.tipo_evidencia, orden: item.orden, activo: true },
+          })
+        }
+        if (crear.length) {
+          await tx.hseq_requisito_item.createMany({
+            data: crear.map((item: any) => ({ requisito_id: updated.id, nombre: item.nombre, tipo_evidencia: item.tipo_evidencia, orden: item.orden })),
+          })
+        }
+      }
+
+      if (body?.normas !== undefined || Array.isArray(body?.norma_codigos)) {
+        const referencias = new Map<string, string>()
+        if (Array.isArray(body?.norma_codigos)) {
+          for (const codigo of body.norma_codigos) referencias.set(String(codigo).trim(), '')
+        } else if (body.normas && typeof body.normas === 'object' && !Array.isArray(body.normas)) {
+          for (const [codigo, referencia] of Object.entries(body.normas)) referencias.set(String(codigo).trim(), String(referencia ?? '').trim())
+        }
+        for (const [codigo, referencia] of [...referencias]) if (!codigo) referencias.delete(codigo)
+        const codigos = [...referencias.keys()]
+        if (codigos.length && await tx.hseq_norma.count({ where: { codigo: { in: codigos }, activa: true } }) !== codigos.length) fail('Una norma seleccionada no está disponible.')
+        await tx.hseq_requisito_norma.deleteMany({ where: { requisito_id: updated.id } })
+        if (codigos.length) {
+          await tx.hseq_requisito_norma.createMany({
+            data: codigos.map((norma_codigo) => ({ requisito_id: updated.id, norma_codigo, referencia: referencias.get(norma_codigo) || null })),
+          })
+        }
+      }
+
+      const result = await tx.hseq_requisito.findUnique({
+        where: { id: updated.id },
+        include: { items: { where: { activo: true }, orderBy: [{ orden: 'asc' }, { nombre: 'asc' }] }, normas: { include: { norma: true } } },
+      })
+      await tx.hseq_auditoria.create({
+        data: { entidad: 'REQUISITO', entidad_id: updated.id, accion: 'ACTUALIZAR', actor_id: actor(request) || null, antes: actual, despues: result },
+      })
+      return result
+    })
+    return reply.send({ success: true, data: requisito })
+  })
+
   app.get('/hseq/evidencias', { preHandler: leer }, async (request, reply) => {
     const query = request.query as any
     const vigencia = Number(query.vigencia) || new Date().getFullYear()
