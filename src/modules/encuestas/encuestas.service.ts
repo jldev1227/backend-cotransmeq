@@ -28,16 +28,25 @@ async function accesoPorToken(token: string) {
     if (destinatario.estado !== 'PENDIENTE') {
       throw new EncuestaError('ENCUESTA_RESPONDIDA', 'Esta encuesta ya fue respondida desde esta invitación', 409)
     }
-    return { encuesta: destinatario.actividad.encuesta, destinatario }
+    return { encuesta: destinatario.actividad.encuesta, destinatario, actividad: destinatario.actividad }
   }
 
   const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
   if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Encuesta no encontrada', 404)
   const actividad = await buscarActividad('ENCUESTA', encuesta.id)
-  if (actividad?.seguimiento) {
+  if (actividad?.seguimiento && (actividad.audiencia as { modo?: string })?.modo !== 'TODOS') {
     throw new EncuestaError('INVITACION_PERSONAL', 'Esta encuesta requiere el enlace personal que recibiste en la app', 403)
   }
-  return { encuesta, destinatario: null }
+  return { encuesta, destinatario: null, actividad }
+}
+
+function documentoComparable(valor: string | null | undefined): string {
+  return (valor ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+function nombreComparable(valor: string | null | undefined): string {
+  return (valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')
 }
 
 function preguntasDe(valor: unknown): Pregunta[] {
@@ -355,6 +364,7 @@ export const EncuestasService = {
       abierta: (!acceso.destinatario || acceso.destinatario.estado === 'PENDIENTE') && encuesta.estado === 'PUBLICADA' && (!encuesta.fecha_cierre || encuesta.fecha_cierre > new Date()),
       nombre_modo: encuesta.nombre_modo,
       correo_modo: encuesta.correo_modo,
+      audiencia_modo: (acceso.actividad?.audiencia as { modo?: string } | undefined)?.modo ?? null,
       registrar_origen: encuesta.registrar_origen,
       preguntas: preguntasDe(encuesta.preguntas)
     }
@@ -382,6 +392,7 @@ export const EncuestasService = {
     /// se aceptan respuestas completas aunque se haya superado.
     const tiempoRespuestaSegundos = Math.max(0, Math.floor((Date.now() - Date.parse(intento.iniciado_at)) / 1000))
     const nombre = entrada.nombre?.trim() || null
+    const documento = documentoComparable(entrada.documento)
     const correo = entrada.correo?.trim().toLowerCase() || null
     if (encuesta.nombre_modo === 'OBLIGATORIO' && !nombre) throw new EncuestaError('NOMBRE_REQUERIDO', 'Escribe tu nombre')
     if (encuesta.correo_modo === 'OBLIGATORIO' && !correo) throw new EncuestaError('CORREO_REQUERIDO', 'Escribe tu correo')
@@ -414,6 +425,20 @@ export const EncuestasService = {
           data: { estado: 'RESPONDIDA', respondido_at: new Date() }
         })
         if (!reclamo.count) throw new EncuestaError('ENCUESTA_RESPONDIDA', 'Esta encuesta ya fue respondida desde esta invitación', 409)
+      } else if (acceso.actividad?.seguimiento && (acceso.actividad.audiencia as { modo?: string })?.modo === 'TODOS' && (documento || nombre)) {
+        const convocados = await tx.hseq_actividad_destinatario.findMany({
+          where: { actividad_id: acceso.actividad.id },
+          select: { id: true, estado: true, persona_documento: true, persona_nombre: true }
+        })
+        const coincidencias = documento
+          ? convocados.filter((persona) => documentoComparable(persona.persona_documento) === documento)
+          : convocados.filter((persona) => nombreComparable(persona.persona_nombre) === nombreComparable(nombre))
+        if (coincidencias.length === 1 && coincidencias[0].estado === 'PENDIENTE') {
+          await tx.hseq_actividad_destinatario.updateMany({
+            where: { id: coincidencias[0].id, estado: 'PENDIENTE' },
+            data: { estado: 'RESPONDIDA', respondido_at: new Date() }
+          })
+        }
       }
       return tx.encuesta_respuesta.create({
         data: {
