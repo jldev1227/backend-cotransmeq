@@ -170,7 +170,8 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   'plan-trabajo': {
     full: ['administracion', 'hseq'],
     read: ['operaciones', 'contabilidad', 'facturacion', 'talento_humano', 'mantenimiento'],
-    description: 'Plan de Trabajo PESV: requisitos, asignaciones y evidencias'
+    allowLimited: true,
+    description: 'Consulta y cargue de evidencias; no permite gestionar asignaciones ni revisar entregas'
   },
   'acciones-correctivas': {
     full: ['administracion', 'hseq'],

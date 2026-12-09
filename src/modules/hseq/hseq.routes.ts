@@ -93,8 +93,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.status(500).send({ success: false, code: 'HSEQ_ERROR_INTERNO', message: 'No fue posible procesar la solicitud HSEQ.' })
   })
   app.addHook('onRequest', authMiddleware)
-  const leer = requirePermission('plan-trabajo', 'read')
+  const leer = requirePermission('plan-trabajo', 'limited')
   const escribir = requirePermission('plan-trabajo', 'full')
+  const cargar = requirePermission('plan-trabajo', 'limited')
 
   app.get('/hseq/generalidades', { preHandler: leer }, async (_request, reply) => {
     const perfil = await db.hseq_generalidades.upsert({ where: { id: 'empresa' }, create: { id: 'empresa' }, update: {} })
@@ -300,7 +301,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: evidencias })
   })
 
-  app.post('/hseq/evidencias', { preHandler: escribir }, async (request, reply) => {
+  app.post('/hseq/evidencias', { preHandler: cargar }, async (request, reply) => {
     const body = request.body as any
     const actividad = String(body?.actividad ?? '').trim()
     const vigencia = Number(body?.vigencia)
@@ -340,7 +341,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.status(201).send({ success: true, data: evidencia })
   })
 
-  app.post('/hseq/evidencias/:id/archivos/presign', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  app.post('/hseq/evidencias/:id/archivos/presign', { preHandler: cargar }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const body = request.body as any
     const name = cleanFileName(body?.nombre_archivo)
     const size = Number(body?.tamano_bytes)
@@ -349,8 +350,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     const checksumHex = String(body?.checksum_sha256 ?? '').toLowerCase()
     if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) fail('Cada archivo debe pesar entre 1 byte y 50 MB.')
     if (!/^[0-9a-f]{64}$/.test(checksumHex)) fail('El SHA-256 del archivo no es válido.')
-    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true } })
+    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true, creado_por_id: true } })
     if (!evidencia) fail('No se encontró la evidencia.', 404)
+    if ((request as any).accessLevel === 'limited' && evidencia.creado_por_id !== actor(request)) fail('Solo puedes adjuntar archivos a evidencias que hayas creado.', 403)
     const id = randomUUID()
     const key = `hseq/${evidencia.id}/${id}`
     const checksumBase64 = sha256HexToBase64(checksumHex)
@@ -361,9 +363,13 @@ export async function hseqRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: { archivo_id: archivo.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } } })
   })
 
-  app.post('/hseq/archivos/:id/confirmar', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  app.post('/hseq/archivos/:id/confirmar', { preHandler: cargar }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     const archivo = await db.hseq_evidencia_archivo.findUnique({ where: { id: request.params.id } })
     if (!archivo) fail('No se encontró el archivo.', 404)
+    if ((request as any).accessLevel === 'limited') {
+      const evidencia = await db.hseq_evidencia.findFirst({ where: { id: archivo.evidencia_id }, select: { creado_por_id: true } })
+      if (evidencia?.creado_por_id !== actor(request)) fail('Solo puedes completar archivos de evidencias que hayas creado.', 403)
+    }
     if (archivo.estado === 'VERIFICADO') return reply.send({ success: true, data: archivo })
     const metadata = await headS3Object(archivo.s3_key)
     const expectedB64 = sha256HexToBase64(archivo.checksum_sha256)
