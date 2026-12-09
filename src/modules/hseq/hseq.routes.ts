@@ -12,7 +12,7 @@ import {
   sha256HexToBase64,
 } from '../../config/aws'
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
-import { HseqError } from './hseq.errors'
+import { assertEvidencePendingReview, HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
 import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
@@ -350,8 +350,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     const checksumHex = String(body?.checksum_sha256 ?? '').toLowerCase()
     if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) fail('Cada archivo debe pesar entre 1 byte y 50 MB.')
     if (!/^[0-9a-f]{64}$/.test(checksumHex)) fail('El SHA-256 del archivo no es válido.')
-    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true, creado_por_id: true } })
+    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true, creado_por_id: true, estado: true } })
     if (!evidencia) fail('No se encontró la evidencia.', 404)
+    assertEvidencePendingReview(evidencia)
     if ((request as any).accessLevel === 'limited' && evidencia.creado_por_id !== actor(request)) fail('Solo puedes adjuntar archivos a evidencias que hayas creado.', 403)
     const id = randomUUID()
     const key = `hseq/${evidencia.id}/${id}`
@@ -364,13 +365,14 @@ export async function hseqRoutes(app: FastifyInstance) {
   })
 
   app.post('/hseq/archivos/:id/confirmar', { preHandler: cargar }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
-    const archivo = await db.hseq_evidencia_archivo.findUnique({ where: { id: request.params.id } })
+    const archivo = await db.hseq_evidencia_archivo.findUnique({ where: { id: request.params.id }, include: { evidencia: { select: { estado: true, creado_por_id: true } } } })
     if (!archivo) fail('No se encontró el archivo.', 404)
-    if ((request as any).accessLevel === 'limited') {
-      const evidencia = await db.hseq_evidencia.findFirst({ where: { id: archivo.evidencia_id }, select: { creado_por_id: true } })
-      if (evidencia?.creado_por_id !== actor(request)) fail('Solo puedes completar archivos de evidencias que hayas creado.', 403)
+    if ((request as any).accessLevel === 'limited' && archivo.evidencia?.creado_por_id !== actor(request)) fail('Solo puedes completar archivos de evidencias que hayas creado.', 403)
+    if (archivo.estado === 'VERIFICADO') {
+      const { evidencia: _evidencia, ...existente } = archivo
+      return reply.send({ success: true, data: existente })
     }
-    if (archivo.estado === 'VERIFICADO') return reply.send({ success: true, data: archivo })
+    assertEvidencePendingReview(archivo.evidencia)
     const metadata = await headS3Object(archivo.s3_key)
     const expectedB64 = sha256HexToBase64(archivo.checksum_sha256)
     if (!metadata || metadata.contentLength !== archivo.tamano_bytes || metadata.contentType !== archivo.mime_type) {

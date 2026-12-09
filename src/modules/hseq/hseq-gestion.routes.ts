@@ -7,7 +7,7 @@ import { getS3ObjectStream, getS3SignedUrl, getS3DownloadUrl } from '../../confi
 import { requirePermission } from '../../middlewares/permissions.middleware'
 import { checkAccess } from '../../config/permissions'
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
-import { HseqError } from './hseq.errors'
+import { assertEvidencePendingReview, HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
 import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
@@ -157,8 +157,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
   app.patch('/hseq/archivos/:id/metadatos', { preHandler: escribir }, async (request: any, reply) => {
     const b = request.body || {}
     if (b.fecha_documento && !fechaValida(b.fecha_documento)) error('La fecha real del documento debe tener formato YYYY-MM-DD.')
-    const f = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } } })
+    const f = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } }, include: { evidencia: { select: { estado: true } } } })
     if (!f) throw new HseqError('HSEQ_NO_ENCONTRADO', 'No se encontró el archivo.')
+    assertEvidencePendingReview(f.evidencia)
     const data = await db.$transaction(async (tx: any) => {
       const updated = await tx.hseq_evidencia_archivo.update({ where: { id: f.id }, data: { fecha_documento: b.fecha_documento ? fecha(b.fecha_documento) : null, descripcion_corta: texto(b.descripcion_corta).slice(0,200) || null } })
       await tx.hseq_auditoria.create({ data: { entidad: 'EVIDENCIA', entidad_id: f.evidencia_id, accion: 'METADATOS_ARCHIVO', actor_id: request.user.id, antes: { archivo_id: f.id, fecha_documento: f.fecha_documento?.toISOString().slice(0,10) ?? null, descripcion_corta: f.descripcion_corta }, despues: b } })
@@ -170,8 +171,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
   app.post('/hseq/archivos/:id/descartar', { preHandler: escribir }, async (request: any, reply) => {
     const motivo = texto(request.body?.motivo)
     if (!motivo) error('Escribe el motivo para descartar el archivo.')
-    const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } } })
+    const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } }, include: { evidencia: { select: { estado: true } } } })
     if (!file) throw new HseqError('HSEQ_NO_ENCONTRADO', 'No se encontró el archivo activo.')
+    assertEvidencePendingReview(file.evidencia)
     const sinArchivos = await db.$transaction(async (tx: any) => {
       await tx.hseq_evidencia_archivo.update({ where: { id: file.id }, data: { estado: 'DESCARTADO' } })
       await tx.hseq_auditoria.create({ data: { entidad: 'EVIDENCIA', entidad_id: file.evidencia_id, accion: 'DESCARTAR_ARCHIVO', actor_id: request.user.id, antes: { archivo_id: file.id, estado: file.estado }, despues: { archivo_id: file.id, estado: 'DESCARTADO', motivo } } })
