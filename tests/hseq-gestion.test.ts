@@ -99,7 +99,7 @@ describe('Permisos PESV y archivos documentales', () => {
  })
  it('descarta el último archivo con auditoría y solicita nuevo cargue', async () => {
   mocks.db.hseq_evidencia_archivo = {
-   findFirst: vi.fn().mockResolvedValue({ id: 'file', evidencia_id: 'ev', estado: 'VERIFICADO' }),
+   findFirst: vi.fn().mockResolvedValue({ id: 'file', evidencia_id: 'ev', estado: 'VERIFICADO', evidencia: { estado: 'CARGADA' } }),
    update: vi.fn(), count: vi.fn().mockResolvedValue(0)
   }
   mocks.db.hseq_evidencia.update = vi.fn()
