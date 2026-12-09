@@ -75,7 +75,9 @@ async function resolverPersonas(audienciaCruda: unknown, db: typeof prisma | Pri
 
   if (audiencia.modo === 'TODOS' || audiencia.conductores.incluido) {
     const grupo = audiencia.modo === 'TODOS' ? null : audiencia.conductores
-    const where: Prisma.conductoresWhereInput = { estado: 'activo', deleted_at: null }
+    /// `TODOS` y los grupos amplios incluyen a quienes siguen habilitados en
+    /// nómina; solo se excluyen inactivos y fichas retiradas.
+    const where: Prisma.conductoresWhereInput = { estado: { not: 'inactivo' }, deleted_at: null }
     if (grupo?.modo === 'ESPECIFICOS') where.id = { in: grupo.ids }
     const filas = await db.conductores.findMany({ where, select: { id: true, nombre: true, apellido: true, numero_identificacion: true, sede_trabajo: true } })
     conductores.push(...filas
@@ -89,7 +91,7 @@ async function resolverPersonas(audienciaCruda: unknown, db: typeof prisma | Pri
         ? db.usuarios.findMany({ where: { id: { in: audiencia.administrativos.ids }, activo: true }, select: { id: true } })
         : Promise.resolve(null),
       audiencia.conductores.incluido && audiencia.conductores.modo === 'ESPECIFICOS'
-        ? db.conductores.findMany({ where: { id: { in: audiencia.conductores.ids }, estado: 'activo', deleted_at: null }, select: { id: true } })
+        ? db.conductores.findMany({ where: { id: { in: audiencia.conductores.ids }, estado: { not: 'inactivo' }, deleted_at: null }, select: { id: true } })
         : Promise.resolve(null)
     ])
     if (usuariosActivos && usuariosActivos.length !== audiencia.administrativos.ids.length) {
@@ -196,7 +198,7 @@ export async function obtenerCatalogoAudiencias(params: { tipo?: 'ADMINISTRATIVO
       select: { id: true, nombre: true, correo: true, area: true }, orderBy: { nombre: 'asc' }, take: ids.length ? 500 : 100
     }),
     params.tipo === 'ADMINISTRATIVO' ? Promise.resolve([]) : prisma.conductores.findMany({
-      where: { estado: 'activo', deleted_at: null, ...(ids.length ? { id: { in: ids } } : {}), ...(buscar ? { OR: [{ nombre: buscar }, { apellido: buscar }, { numero_identificacion: buscar }] } : {}) },
+      where: { estado: { not: 'inactivo' }, deleted_at: null, ...(ids.length ? { id: { in: ids } } : {}), ...(buscar ? { OR: [{ nombre: buscar }, { apellido: buscar }, { numero_identificacion: buscar }] } : {}) },
       select: { id: true, nombre: true, apellido: true, numero_identificacion: true, sede_trabajo: true }, orderBy: [{ nombre: 'asc' }, { apellido: 'asc' }], take: ids.length ? 500 : 100
     }),
     prisma.usuarios.findMany({ where: { activo: true }, select: { area: true } })

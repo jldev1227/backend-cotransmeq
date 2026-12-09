@@ -55,6 +55,7 @@ export function urlPublicaExtracto(codigo: string): string {
 
 const incluir = {
   conductores: { orderBy: { orden: 'asc' as const } },
+  creado_por: { select: { id: true, nombre: true } },
   reemplazado_por: { where: { deleted_at: null }, select: { id: true, numero_completo: true } }
 } satisfies Prisma.fuec_extractInclude
 
@@ -122,7 +123,8 @@ function formatear(e: FilaExtracto, conductorId: string, hoy: string) {
     emitido_at: e.emitido_at?.toISOString() ?? e.created_at.toISOString(),
     anulado: e.anulado_at ? { fecha: e.anulado_at.toISOString(), motivo: e.motivo_anulacion } : null,
     reemplazado_por: e.reemplazado_por[0] ? { id: e.reemplazado_por[0].id, numero: e.reemplazado_por[0].numero_completo } : null,
-    pdf_nombre: nombreArchivoExtracto(s)
+    pdf_nombre: nombreArchivoExtracto(s),
+    creado_por: e.creado_por
   }
 }
 
