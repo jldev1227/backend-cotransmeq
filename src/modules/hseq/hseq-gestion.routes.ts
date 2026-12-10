@@ -101,6 +101,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
     const evidenciasPorRequisito = await validarEvidenciasAsignacion(db, b.requisito_items, requisitoIds, error)
     const vigencia = Number(b.vigencia)
     if (!Number.isInteger(vigencia) || vigencia < 2000 || vigencia > 2200 || !FRECUENCIAS_ASIGNACION.includes(b.frecuencia)) error('Revisa la vigencia y frecuencia.')
+    const fechaInicioActual = actual.fecha_inicio instanceof Date ? actual.fecha_inicio.toISOString().slice(0, 10) : String(actual.fecha_inicio ?? '').slice(0, 10)
+    const fechaInicio = b.fecha_inicio == null || String(b.fecha_inicio).trim() === '' ? fechaInicioActual : String(b.fecha_inicio)
+    if (!fechaValida(fechaInicio) || Number(fechaInicio.slice(0, 4)) !== vigencia) error('La fecha de inicio debe ser válida y pertenecer a la vigencia seleccionada.')
     if (b.fecha_limite && !fechaValida(b.fecha_limite)) error('La fecha límite debe ser una fecha válida YYYY-MM-DD.')
     const recipients = b.destinatarios.map((r: any) => ({ ...r, destinatario_id: r.destinatario_id || r.id }))
     if (recipients.some((r: any) => !['ADMIN','CONDUCTOR'].includes(r.tipo) || !texto(r.nombre))) error('Revisa los destinatarios.')
@@ -112,12 +115,12 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
       driverIds.length ? db.conductores.count({ where: { id: { in: driverIds }, deleted_at: null, estado: { notIn: ['inactivo', 'suspendido', 'retirado', 'desvinculado'] } } }) : 0,
     ])
     if (admins !== adminIds.length || drivers !== driverIds.length) error('Una persona seleccionada ya no está activa o no existe.')
-    const cambioPeriodos = actual.vigencia !== vigencia || actual.frecuencia !== b.frecuencia
-    const periodos = generarPeriodosAsignacion(vigencia, b.frecuencia)
+    const cambioPeriodos = actual.vigencia !== vigencia || actual.frecuencia !== b.frecuencia || fechaInicioActual !== fechaInicio
+    const periodos = generarPeriodosAsignacion(vigencia, b.frecuencia, fechaInicio)
     // El usuario ve este conflicto antes de que se archive o cree algún periodo.
     if (cambioPeriodos && actual.destinatarios.some((r: any) => r.seguimientos.some((p: any) => p.evidencia_id || p.fecha_entrega))) error('Esta asignación tiene entregas. Conserva la frecuencia y vigencia; crea otra asignación para el nuevo calendario.')
     const data = await db.$transaction(async (tx: any) => {
-      const updated = await tx.hseq_asignacion.update({ where: { id: actual.id }, data: { actividad: texto(b.actividad), documento: texto(b.documento), codigo_formato: texto(b.codigo_formato) || null, instrucciones: texto(b.instrucciones) || null, solicitante: texto(b.solicitante) || null, medio_entrega: texto(b.medio_entrega) || 'APLICACION_MOVIL', fecha_limite: b.fecha_limite ? fecha(b.fecha_limite) : null, frecuencia: b.frecuencia, vigencia, requisito_id: requisitoIds[0] } })
+      const updated = await tx.hseq_asignacion.update({ where: { id: actual.id }, data: { actividad: texto(b.actividad), documento: texto(b.documento), codigo_formato: texto(b.codigo_formato) || null, instrucciones: texto(b.instrucciones) || null, solicitante: texto(b.solicitante) || null, medio_entrega: texto(b.medio_entrega) || 'APLICACION_MOVIL', fecha_inicio: fecha(fechaInicio), fecha_limite: b.fecha_limite ? fecha(b.fecha_limite) : null, frecuencia: b.frecuencia, vigencia, requisito_id: requisitoIds[0] } })
       await tx.hseq_asignacion_requisito.deleteMany({ where: { asignacion_id: actual.id } })
       await tx.hseq_asignacion_requisito.createMany({ data: requisitoIds.map(requisito_id => ({ asignacion_id: actual.id, requisito_id })) })
       const selectedItems = requisitoIds.flatMap((requisito_id) => (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ asignacion_id: actual.id, requisito_id, requisito_item_id })))

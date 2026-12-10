@@ -34,9 +34,6 @@ async function accesoPorToken(token: string) {
   const encuesta = await prisma.encuesta.findFirst({ where: { token, ...activa } })
   if (!encuesta) throw new EncuestaError('ENCUESTA_NO_ENCONTRADA', 'Encuesta no encontrada', 404)
   const actividad = await buscarActividad('ENCUESTA', encuesta.id)
-  if (actividad?.seguimiento && (actividad.audiencia as { modo?: string })?.modo !== 'TODOS') {
-    throw new EncuestaError('INVITACION_PERSONAL', 'Esta encuesta requiere el enlace personal que recibiste en la app', 403)
-  }
   return { encuesta, destinatario: null, actividad }
 }
 
@@ -425,7 +422,7 @@ export const EncuestasService = {
           data: { estado: 'RESPONDIDA', respondido_at: new Date() }
         })
         if (!reclamo.count) throw new EncuestaError('ENCUESTA_RESPONDIDA', 'Esta encuesta ya fue respondida desde esta invitación', 409)
-      } else if (acceso.actividad?.seguimiento && (acceso.actividad.audiencia as { modo?: string })?.modo === 'TODOS' && (documento || nombre)) {
+      } else if (acceso.actividad?.seguimiento && (documento || nombre)) {
         const convocados = await tx.hseq_actividad_destinatario.findMany({
           where: { actividad_id: acceso.actividad.id },
           select: { id: true, estado: true, persona_documento: true, persona_nombre: true }

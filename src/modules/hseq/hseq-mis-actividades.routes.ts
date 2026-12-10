@@ -101,13 +101,14 @@ function fechasPeriodoFallback(period: any, frecuencia: string | null | undefine
 }
 
 /** Evita mostrar periodos futuros y conserva los periodos vencidos que aún requieren entrega. */
-function periodoVisible(period: any, frecuencia: string | null | undefined, hoy: string): boolean {
+function periodoVisible(period: any, frecuencia: string | null | undefined, hoy: string, fechaInicio?: string | null): boolean {
   const [inicioFallback, finFallback] = fechasPeriodoFallback(period, frecuencia)
   const desde = diaISO(period.periodo_desde) ?? inicioFallback
   const hasta = diaISO(period.periodo_hasta) ?? finFallback
 
   // Si una fila antigua no permite inferir sus fechas, no ocultamos su acceso.
   if (!desde) return true
+  if (fechaInicio && hasta && hasta < fechaInicio) return false
   if (desde > hoy) return false
   return !(hasta && hasta < hoy) || ESTADOS_PENDIENTES.has(String(period.estado))
 }
@@ -201,7 +202,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
     orderBy: { created_at: 'desc' },
   })
   return destinatarios.flatMap((recipient: any) => recipient.seguimientos
-    .filter((period: any) => periodoVisible(period, recipient.asignacion.frecuencia, hoy))
+    .filter((period: any) => periodoVisible(period, recipient.asignacion.frecuencia, hoy, diaISO(recipient.asignacion.fecha_inicio)))
     .map((period: any) => ({
     id: period.id,
     vigencia: period.vigencia,
@@ -226,6 +227,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
       actividad: recipient.asignacion.actividad,
       documento: recipient.asignacion.documento,
       formato: recipient.asignacion.codigo_formato,
+      fecha_inicio: recipient.asignacion.fecha_inicio,
       fecha_limite: recipient.asignacion.fecha_limite,
       instrucciones: recipient.asignacion.instrucciones,
       requisito: recipient.asignacion.requisito,

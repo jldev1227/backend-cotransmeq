@@ -36,7 +36,7 @@ Para usuarios administrativos, `modo` admite `TODOS`, `AREAS` o `ESPECIFICOS`; p
 - Asistencia: `PENDIENTE`, `ASISTIO`, `NO_ASISTIO` al pasar la hora final del evento o `JUSTIFICADA`.
 - Evaluación: `PENDIENTE`, `RESPONDIDA` o `VENCIDA` 30 días después de su creación; la app móvil mantiene el plazo que ya aplica a las evaluaciones.
 
-El panel refresca el padrón cada 30 segundos. Las notificaciones in-app y push se crean solo para personas pendientes de la audiencia. Las respuestas desde las apps usan la sesión y el ID de usuario/conductor. En enlaces públicos de asistencia/evaluación, el backend compara la identificación normalizada con el snapshot y rechaza identificaciones fuera de la convocatoria o ambiguas. Las encuestas dirigidas usan un token de respuesta individual.
+El panel refresca el padrón cada 30 segundos. Las notificaciones in-app y push se crean solo para personas pendientes de la audiencia. Las respuestas desde las apps usan la sesión y el ID de usuario/conductor. Los enlaces públicos de asistencia, encuestas y evaluaciones aceptan respuestas de cualquier persona; la identificación se usa solo para actualizar el seguimiento cuando coincide de forma única con una convocatoria. Las encuestas dirigidas también admiten su enlace público general.
 
 ## Persistencia y despliegue
 
