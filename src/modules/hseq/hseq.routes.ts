@@ -363,7 +363,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     const archivo = await db.hseq_evidencia_archivo.create({
       data: { id, evidencia_id: evidencia.id, s3_key: key, nombre_archivo: name, mime_type: mime, tamano_bytes: size, checksum_sha256: checksumHex, ubicacion: body.ubicacion ? String(body.ubicacion) : null },
     })
-    return reply.send({ success: true, data: { archivo_id: archivo.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } } })
+    return reply.send({ success: true, data: { archivo_id: archivo.id, url, headers: { 'Content-Type': mime } } })
   })
 
   app.post('/hseq/archivos/:id/confirmar', { preHandler: cargar }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
@@ -809,7 +809,7 @@ export async function hseqRoutes(app: FastifyInstance) {
     const checksumBase64 = sha256HexToBase64(checksum)
     const url = await getS3UploadUrl(key, mime, size, checksumBase64)
     const file = await db.hseq_divulgacion_archivo.create({ data: { divulgacion_id: disclosure.id, s3_key: key, nombre_archivo: name, mime_type: mime, tamano_bytes: size, checksum_sha256: checksum, estado: 'PENDIENTE' } })
-    return reply.send({ success: true, data: { archivo_id: file.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } } })
+    return reply.send({ success: true, data: { archivo_id: file.id, url, headers: { 'Content-Type': mime } } })
   })
 
   app.post('/hseq/divulgaciones/archivos/:id/confirmar', { preHandler: escribir }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {

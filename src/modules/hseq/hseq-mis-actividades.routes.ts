@@ -305,7 +305,7 @@ async function crearTicket(actor: Actor, periodId: string, evidenceId: string, b
     evidencia_id: evidenceId, s3_key: key, nombre_archivo: name, mime_type: mime,
     tamano_bytes: size, checksum_sha256: checksum, ubicacion: optionalText(body?.ubicacion), estado: 'PENDIENTE',
   } })
-  return { archivo_id: file.id, url, headers: { 'Content-Type': mime, 'x-amz-checksum-sha256': checksumBase64 } }
+  return { archivo_id: file.id, url, headers: { 'Content-Type': mime } }
 }
 
 /** Respaldo de la subida firmada para redes que bloquean el dominio del bucket. */

@@ -177,8 +177,9 @@ export async function getS3UploadUrl(
    * SHA-256 de los bytes, en base64 de los 32 bytes CRUDOS del digest (no base64
    * del texto hexadecimal).
    *
-   * Al firmarlo, S3 lo exige como cabecera `x-amz-checksum-sha256` y RECHAZA la
-   * subida si los bytes recibidos no producen ese digest. Eso es lo que convierte
+   * El presigner lo incluye en la URL firmada. El cliente no debe repetirlo
+   * como cabecera: no aparece en X-Amz-SignedHeaders y S3 respondería 403.
+   * S3 rechaza la subida si los bytes no producen ese digest. Eso convierte
    * la verificación en real: sin esto, el backend solo puede comparar el hash que
    * el cliente declaró contra el hash que el cliente volvió a declarar.
    *
