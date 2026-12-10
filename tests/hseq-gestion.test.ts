@@ -52,7 +52,7 @@ describe('Permisos PESV y archivos documentales', () => {
   expect(nombreDocumental({ nombre_archivo: 'Archivo.DOCX', descripcion_corta: '../../INFORME' })).not.toMatch(/\//)
  })
  it('impide cambiar calendario con entregas existentes antes de escribir', async () => {
-  mocks.db.hseq_asignacion.findFirst.mockResolvedValue({ id: 'a', vigencia: 2026, frecuencia: 'MENSUAL', destinatarios: [{ [cotra ? 'seguimientos' : 'periodos']: [{ evidencia_id: 'ev' }] }] })
+  mocks.db.hseq_asignacion.findFirst.mockResolvedValue({ id: 'a', vigencia: 2026, fecha_inicio: new Date('2026-01-01T00:00:00.000Z'), frecuencia: 'MENSUAL', destinatarios: [{ [cotra ? 'seguimientos' : 'periodos']: [{ evidencia_id: 'ev' }] }] })
   const server = await app('hseq')
   const r = await server.inject({ method: 'PATCH', url: '/hseq/asignaciones/a', payload: { actividad: 'Capacitación', documento: 'Acta', requisito_ids: ['req'], vigencia: 2026, frecuencia: 'ANUAL', destinatarios: [{ tipo: 'ADMIN', nombre: 'Persona', destinatario_id: 'p', id: 'p' }] } })
   expect(r.statusCode).toBe(400)
@@ -61,7 +61,7 @@ describe('Permisos PESV y archivos documentales', () => {
   await server.close()
  })
  it('edita sin borrar entregas y retira destinatarios conservando sus periodos', async () => {
-  mocks.db.hseq_asignacion.findFirst.mockResolvedValue({ id: 'a', vigencia: 2026, frecuencia: 'ANUAL', destinatarios: [{ id: 'old', tipo: 'ADMIN', destinatario_tipo: 'ADMIN', destinatario_id: 'old-person', nombre: 'Anterior', [cotra ? 'seguimientos' : 'periodos']: [{ evidencia_id: 'evidencia-anterior' }] }] })
+  mocks.db.hseq_asignacion.findFirst.mockResolvedValue({ id: 'a', vigencia: 2026, fecha_inicio: new Date('2026-01-01T00:00:00.000Z'), frecuencia: 'ANUAL', destinatarios: [{ id: 'old', tipo: 'ADMIN', destinatario_tipo: 'ADMIN', destinatario_id: 'old-person', nombre: 'Anterior', [cotra ? 'seguimientos' : 'periodos']: [{ evidencia_id: 'evidencia-anterior' }] }] })
   mocks.db.hseq_asignacion.update.mockResolvedValue({ id: 'a', actividad: 'Actividad editada', documento: 'Acta' })
   mocks.db.hseq_asignacion_requisito = { deleteMany: vi.fn(), createMany: vi.fn() }
   mocks.db.hseq_asignacion_destinatario = { update: vi.fn(), create: vi.fn().mockResolvedValue({ id: 'new' }), findMany: vi.fn().mockResolvedValue([]) }
