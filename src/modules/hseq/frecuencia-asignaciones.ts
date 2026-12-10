@@ -37,9 +37,14 @@ function etiqueta(desde: Date, hasta: Date, frecuencia: FrecuenciaAsignacion, nu
  * Expande la frecuencia en ventanas trazables para que el destinatario cargue una evidencia por periodo.
  * Las ventanas diarias/semanales se acotan a la vigencia para no crear tareas fuera del año asignado.
  */
-export function generarPeriodosAsignacion(year: number, frecuencia: FrecuenciaAsignacion): PeriodoAsignacion[] {
-  const inicio = fechaUTC(year, 1, 1)
+export function generarPeriodosAsignacion(year: number, frecuencia: FrecuenciaAsignacion, fechaInicio?: string): PeriodoAsignacion[] {
+  const inicioAnio = fechaUTC(year, 1, 1)
   const fin = fechaUTC(year, 12, 31)
+  const solicitada = fechaInicio && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicio)
+    ? new Date(fechaInicio + 'T00:00:00.000Z')
+    : inicioAnio
+  if (!Number.isFinite(solicitada.getTime()) || solicitada > fin) return []
+  const inicio = new Date(Math.max(inicioAnio.getTime(), solicitada.getTime()))
   const ventanas: Array<[Date, Date]> = []
   const agregar = (desde: Date, hasta: Date) => ventanas.push([desde, hasta])
 
@@ -47,23 +52,33 @@ export function generarPeriodosAsignacion(year: number, frecuencia: FrecuenciaAs
     agregar(inicio, fin)
   } else if (frecuencia === 'DIARIA' || frecuencia === 'SEMANAL') {
     const paso = frecuencia === 'DIARIA' ? 1 : 7
-    for (let offset = 0; offset < 366; offset += paso) {
-      const desde = fechaUTC(year, 1, 1 + offset)
+    for (let offset = 0; ; offset += paso) {
+      const desde = new Date(inicio.getTime() + offset * 86400000)
       if (desde > fin) break
-      const hasta = fechaUTC(year, 1, Math.min(1 + offset + paso - 1, Math.round((fin.getTime() - inicio.getTime()) / 86400000) + 1))
+      const hasta = new Date(Math.min(fin.getTime(), desde.getTime() + (paso - 1) * 86400000))
       agregar(desde, hasta)
     }
   } else if (frecuencia === 'QUINCENAL') {
-    for (let month = 1; month <= 12; month++) {
-      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-      agregar(fechaUTC(year, month, 1), fechaUTC(year, month, 15))
-      agregar(fechaUTC(year, month, 16), fechaUTC(year, month, lastDay))
+    for (let offset = 0; ; offset += 15) {
+      const desde = new Date(inicio.getTime() + offset * 86400000)
+      if (desde > fin) break
+      const hasta = new Date(Math.min(fin.getTime(), desde.getTime() + 14 * 86400000))
+      agregar(desde, hasta)
     }
   } else {
     const span = frecuencia === 'MENSUAL' ? 1 : frecuencia === 'BIMESTRAL' ? 2 : frecuencia === 'TRIMESTRAL' ? 3 : 6
-    for (let month = 1; month <= 12; month += span) {
-      const lastMonth = Math.min(12, month + span - 1)
-      agregar(fechaUTC(year, month, 1), fechaUTC(year, lastMonth, new Date(Date.UTC(year, lastMonth, 0)).getUTCDate()))
+    const diaAncla = inicio.getUTCDate()
+    const fechaAnclada = (offsetMeses: number) => {
+      const mes = new Date(Date.UTC(year, inicio.getUTCMonth() + offsetMeses, 1))
+      const ultimoDia = new Date(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, 0)).getUTCDate()
+      return fechaUTC(mes.getUTCFullYear(), mes.getUTCMonth() + 1, Math.min(diaAncla, ultimoDia))
+    }
+    for (let offsetMeses = 0; ; offsetMeses += span) {
+      const desde = offsetMeses === 0 ? inicio : fechaAnclada(offsetMeses)
+      if (desde > fin) break
+      const siguiente = fechaAnclada(offsetMeses + span)
+      const hasta = new Date(Math.min(fin.getTime(), siguiente.getTime() - 86400000))
+      if (hasta >= desde) agregar(desde, hasta)
     }
   }
 

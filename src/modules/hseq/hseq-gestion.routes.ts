@@ -7,7 +7,7 @@ import { getS3ObjectStream, getS3SignedUrl, getS3DownloadUrl } from '../../confi
 import { requirePermission } from '../../middlewares/permissions.middleware'
 import { checkAccess } from '../../config/permissions'
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
-import { HseqError } from './hseq.errors'
+import { assertEvidencePendingReview, HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
 import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
@@ -101,6 +101,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
     const evidenciasPorRequisito = await validarEvidenciasAsignacion(db, b.requisito_items, requisitoIds, error)
     const vigencia = Number(b.vigencia)
     if (!Number.isInteger(vigencia) || vigencia < 2000 || vigencia > 2200 || !FRECUENCIAS_ASIGNACION.includes(b.frecuencia)) error('Revisa la vigencia y frecuencia.')
+    const fechaInicioActual = actual.fecha_inicio instanceof Date ? actual.fecha_inicio.toISOString().slice(0, 10) : String(actual.fecha_inicio ?? '').slice(0, 10)
+    const fechaInicio = b.fecha_inicio == null || String(b.fecha_inicio).trim() === '' ? fechaInicioActual : String(b.fecha_inicio)
+    if (!fechaValida(fechaInicio) || Number(fechaInicio.slice(0, 4)) !== vigencia) error('La fecha de inicio debe ser válida y pertenecer a la vigencia seleccionada.')
     if (b.fecha_limite && !fechaValida(b.fecha_limite)) error('La fecha límite debe ser una fecha válida YYYY-MM-DD.')
     const recipients = b.destinatarios.map((r: any) => ({ ...r, destinatario_id: r.destinatario_id || r.id }))
     if (recipients.some((r: any) => !['ADMIN','CONDUCTOR'].includes(r.tipo) || !texto(r.nombre))) error('Revisa los destinatarios.')
@@ -112,12 +115,12 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
       driverIds.length ? db.conductores.count({ where: { id: { in: driverIds }, deleted_at: null, estado: { notIn: ['inactivo', 'suspendido', 'retirado', 'desvinculado'] } } }) : 0,
     ])
     if (admins !== adminIds.length || drivers !== driverIds.length) error('Una persona seleccionada ya no está activa o no existe.')
-    const cambioPeriodos = actual.vigencia !== vigencia || actual.frecuencia !== b.frecuencia
-    const periodos = generarPeriodosAsignacion(vigencia, b.frecuencia)
+    const cambioPeriodos = actual.vigencia !== vigencia || actual.frecuencia !== b.frecuencia || fechaInicioActual !== fechaInicio
+    const periodos = generarPeriodosAsignacion(vigencia, b.frecuencia, fechaInicio)
     // El usuario ve este conflicto antes de que se archive o cree algún periodo.
     if (cambioPeriodos && actual.destinatarios.some((r: any) => r.seguimientos.some((p: any) => p.evidencia_id || p.fecha_entrega))) error('Esta asignación tiene entregas. Conserva la frecuencia y vigencia; crea otra asignación para el nuevo calendario.')
     const data = await db.$transaction(async (tx: any) => {
-      const updated = await tx.hseq_asignacion.update({ where: { id: actual.id }, data: { actividad: texto(b.actividad), documento: texto(b.documento), codigo_formato: texto(b.codigo_formato) || null, instrucciones: texto(b.instrucciones) || null, solicitante: texto(b.solicitante) || null, medio_entrega: texto(b.medio_entrega) || 'APLICACION_MOVIL', fecha_limite: b.fecha_limite ? fecha(b.fecha_limite) : null, frecuencia: b.frecuencia, vigencia, requisito_id: requisitoIds[0] } })
+      const updated = await tx.hseq_asignacion.update({ where: { id: actual.id }, data: { actividad: texto(b.actividad), documento: texto(b.documento), codigo_formato: texto(b.codigo_formato) || null, instrucciones: texto(b.instrucciones) || null, solicitante: texto(b.solicitante) || null, medio_entrega: texto(b.medio_entrega) || 'APLICACION_MOVIL', fecha_inicio: fecha(fechaInicio), fecha_limite: b.fecha_limite ? fecha(b.fecha_limite) : null, frecuencia: b.frecuencia, vigencia, requisito_id: requisitoIds[0] } })
       await tx.hseq_asignacion_requisito.deleteMany({ where: { asignacion_id: actual.id } })
       await tx.hseq_asignacion_requisito.createMany({ data: requisitoIds.map(requisito_id => ({ asignacion_id: actual.id, requisito_id })) })
       const selectedItems = requisitoIds.flatMap((requisito_id) => (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ asignacion_id: actual.id, requisito_id, requisito_item_id })))
@@ -157,8 +160,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
   app.patch('/hseq/archivos/:id/metadatos', { preHandler: escribir }, async (request: any, reply) => {
     const b = request.body || {}
     if (b.fecha_documento && !fechaValida(b.fecha_documento)) error('La fecha real del documento debe tener formato YYYY-MM-DD.')
-    const f = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } } })
+    const f = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } }, include: { evidencia: { select: { estado: true } } } })
     if (!f) throw new HseqError('HSEQ_NO_ENCONTRADO', 'No se encontró el archivo.')
+    assertEvidencePendingReview(f.evidencia)
     const data = await db.$transaction(async (tx: any) => {
       const updated = await tx.hseq_evidencia_archivo.update({ where: { id: f.id }, data: { fecha_documento: b.fecha_documento ? fecha(b.fecha_documento) : null, descripcion_corta: texto(b.descripcion_corta).slice(0,200) || null } })
       await tx.hseq_auditoria.create({ data: { entidad: 'EVIDENCIA', entidad_id: f.evidencia_id, accion: 'METADATOS_ARCHIVO', actor_id: request.user.id, antes: { archivo_id: f.id, fecha_documento: f.fecha_documento?.toISOString().slice(0,10) ?? null, descripcion_corta: f.descripcion_corta }, despues: b } })
@@ -170,8 +174,9 @@ export async function hseqGestionRoutes(app: FastifyInstance) {
   app.post('/hseq/archivos/:id/descartar', { preHandler: escribir }, async (request: any, reply) => {
     const motivo = texto(request.body?.motivo)
     if (!motivo) error('Escribe el motivo para descartar el archivo.')
-    const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } } })
+    const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: request.params.id, estado: 'VERIFICADO', evidencia: { deleted_at: null } }, include: { evidencia: { select: { estado: true } } } })
     if (!file) throw new HseqError('HSEQ_NO_ENCONTRADO', 'No se encontró el archivo activo.')
+    assertEvidencePendingReview(file.evidencia)
     const sinArchivos = await db.$transaction(async (tx: any) => {
       await tx.hseq_evidencia_archivo.update({ where: { id: file.id }, data: { estado: 'DESCARTADO' } })
       await tx.hseq_auditoria.create({ data: { entidad: 'EVIDENCIA', entidad_id: file.evidencia_id, accion: 'DESCARTAR_ARCHIVO', actor_id: request.user.id, antes: { archivo_id: file.id, estado: file.estado }, despues: { archivo_id: file.id, estado: 'DESCARTADO', motivo } } })

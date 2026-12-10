@@ -12,7 +12,7 @@ import {
   sha256HexToBase64,
 } from '../../config/aws'
 import { emitNotificacion, emitirAvisoConductor } from '../../sockets'
-import { HseqError } from './hseq.errors'
+import { assertEvidencePendingReview, HseqError } from './hseq.errors'
 import { FRECUENCIAS_ASIGNACION, generarPeriodosAsignacion } from './frecuencia-asignaciones'
 import { validarEvidenciasAsignacion } from './hseq-assignment-scope'
 
@@ -23,7 +23,9 @@ const ESTADOS_CRONOGRAMA = ['PROGRAMADA', 'EN_EJECUCION', 'EJECUTADA', 'REPROGRA
 const PERIODICIDADES = ['UNICA', 'DIARIA', 'SEMANAL', 'BIMENSUAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL']
 const ESTADOS_CONDUCTOR_ASIGNABLES = ['inactivo', 'suspendido', 'retirado', 'desvinculado']
 const dateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`)
-const fechaValida = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(dateOnly(value).getTime())
+const fechaValida = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(dateOnly(value).getTime()) && dateOnly(value).toISOString().slice(0, 10) === value
+const fechaHoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+const fechaInicioPorDefecto = (vigencia: number) => fechaHoyBogota().startsWith(`${vigencia}-`) ? fechaHoyBogota() : `${vigencia}-01-01`
 const normalizarMeses = (value: unknown) => [...new Set((Array.isArray(value) ? value : []).map(Number).filter((mes) => Number.isInteger(mes) && mes >= 1 && mes <= 12))].sort((a, b) => a - b)
 
 function fail(message: string, statusCode = 400): never {
@@ -350,8 +352,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     const checksumHex = String(body?.checksum_sha256 ?? '').toLowerCase()
     if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) fail('Cada archivo debe pesar entre 1 byte y 50 MB.')
     if (!/^[0-9a-f]{64}$/.test(checksumHex)) fail('El SHA-256 del archivo no es válido.')
-    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true, creado_por_id: true } })
+    const evidencia = await db.hseq_evidencia.findFirst({ where: { id: request.params.id, deleted_at: null }, select: { id: true, creado_por_id: true, estado: true } })
     if (!evidencia) fail('No se encontró la evidencia.', 404)
+    assertEvidencePendingReview(evidencia)
     if ((request as any).accessLevel === 'limited' && evidencia.creado_por_id !== actor(request)) fail('Solo puedes adjuntar archivos a evidencias que hayas creado.', 403)
     const id = randomUUID()
     const key = `hseq/${evidencia.id}/${id}`
@@ -364,13 +367,14 @@ export async function hseqRoutes(app: FastifyInstance) {
   })
 
   app.post('/hseq/archivos/:id/confirmar', { preHandler: cargar }, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
-    const archivo = await db.hseq_evidencia_archivo.findUnique({ where: { id: request.params.id } })
+    const archivo = await db.hseq_evidencia_archivo.findUnique({ where: { id: request.params.id }, include: { evidencia: { select: { estado: true, creado_por_id: true } } } })
     if (!archivo) fail('No se encontró el archivo.', 404)
-    if ((request as any).accessLevel === 'limited') {
-      const evidencia = await db.hseq_evidencia.findFirst({ where: { id: archivo.evidencia_id }, select: { creado_por_id: true } })
-      if (evidencia?.creado_por_id !== actor(request)) fail('Solo puedes completar archivos de evidencias que hayas creado.', 403)
+    if ((request as any).accessLevel === 'limited' && archivo.evidencia?.creado_por_id !== actor(request)) fail('Solo puedes completar archivos de evidencias que hayas creado.', 403)
+    if (archivo.estado === 'VERIFICADO') {
+      const { evidencia: _evidencia, ...existente } = archivo
+      return reply.send({ success: true, data: existente })
     }
-    if (archivo.estado === 'VERIFICADO') return reply.send({ success: true, data: archivo })
+    assertEvidencePendingReview(archivo.evidencia)
     const metadata = await headS3Object(archivo.s3_key)
     const expectedB64 = sha256HexToBase64(archivo.checksum_sha256)
     if (!metadata || metadata.contentLength !== archivo.tamano_bytes || metadata.contentType !== archivo.mime_type) {
@@ -591,7 +595,17 @@ export async function hseqRoutes(app: FastifyInstance) {
         },
       }, orderBy: [{ fecha_limite: 'asc' }, { created_at: 'desc' }],
     })
-    return reply.send({ success: true, data: filas })
+    const visibles = filas.map((asignacion: any) => {
+      const inicio = asignacion.fecha_inicio instanceof Date ? asignacion.fecha_inicio.toISOString().slice(0, 10) : String(asignacion.fecha_inicio ?? '').slice(0, 10)
+      return { ...asignacion, destinatarios: asignacion.destinatarios.map((recipient: any) => ({
+        ...recipient,
+        seguimientos: recipient.seguimientos.filter((period: any) => {
+          const hasta = period.periodo_hasta instanceof Date ? period.periodo_hasta.toISOString().slice(0, 10) : String(period.periodo_hasta ?? '').slice(0, 10)
+          return !inicio || !hasta || hasta >= inicio
+        }),
+      })) }
+    })
+    return reply.send({ success: true, data: visibles })
   })
 
   app.post('/hseq/asignaciones', { preHandler: escribir }, async (request, reply) => {
@@ -600,6 +614,9 @@ export async function hseqRoutes(app: FastifyInstance) {
     const documento = String(body?.documento ?? body?.documento_requerido ?? '').trim()
     const vigencia = Number(body?.vigencia) || new Date().getFullYear()
     if (!actividad || !documento || !Number.isInteger(vigencia)) fail('Completa la actividad, el documento solicitado y la vigencia.')
+    if (vigencia < 2000 || vigencia > 2200) fail('La vigencia debe estar entre 2000 y 2200.')
+    const fechaInicio = body.fecha_inicio == null || String(body.fecha_inicio).trim() === '' ? fechaInicioPorDefecto(vigencia) : String(body.fecha_inicio)
+    if (!fechaValida(fechaInicio) || Number(fechaInicio.slice(0, 4)) !== vigencia) fail('La fecha de inicio debe ser válida y pertenecer a la vigencia seleccionada.')
     const fecha = body.fecha_limite ? String(body.fecha_limite) : null
     if (fecha && !fechaValida(fecha)) fail('La fecha límite no es válida.')
     const requisitoIds = [...new Set((Array.isArray(body.requisito_ids) ? body.requisito_ids : body.requisito_id ? [body.requisito_id] : []).map(String).filter(Boolean))] as string[]
@@ -624,11 +641,11 @@ export async function hseqRoutes(app: FastifyInstance) {
     const sedesPorDestinatario = (recipient: any) => Array.isArray(recipient.sede_ids) ? recipient.sede_ids.map(String) : recipient.sede_id ? [String(recipient.sede_id)] : sedesIds
     const meses = normalizarMeses(body.meses)
     const periodos = meses.length && !body.frecuencia
-      ? meses.map((month, index) => ({ periodo_numero: index + 1, periodo_nombre: new Date(Date.UTC(vigencia, month - 1, 1)).toLocaleDateString('es-CO', { month: 'long', timeZone: 'UTC' }) + ` ${vigencia}`, periodo_desde: `${vigencia}-${String(month).padStart(2, '0')}-01`, periodo_hasta: new Date(Date.UTC(vigencia, month, 0)).toISOString().slice(0, 10), mes: month }))
-      : generarPeriodosAsignacion(vigencia, frecuencia as any)
+      ? meses.map((month, index) => ({ periodo_numero: index + 1, periodo_nombre: new Date(Date.UTC(vigencia, month - 1, 1)).toLocaleDateString('es-CO', { month: 'long', timeZone: 'UTC' }) + ` ${vigencia}`, periodo_desde: `${vigencia}-${String(month).padStart(2, '0')}-01`, periodo_hasta: new Date(Date.UTC(vigencia, month, 0)).toISOString().slice(0, 10), mes: month })).filter((periodo) => periodo.periodo_hasta >= fechaInicio).map((periodo, index) => ({ ...periodo, periodo_numero: index + 1, periodo_desde: periodo.periodo_desde < fechaInicio ? fechaInicio : periodo.periodo_desde }))
+      : generarPeriodosAsignacion(vigencia, frecuencia as any, fechaInicio)
     const fila = await db.hseq_asignacion.create({
       data: {
-        requisito_id: requisitoIds[0], requisitos: { create: requisitoIds.map((requisito_id: string) => ({ requisito_id, items: { create: (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ requisito_item_id })) } })) }, cronograma_id: cronogramaId, actividad, documento, vigencia, frecuencia,
+        requisito_id: requisitoIds[0], requisitos: { create: requisitoIds.map((requisito_id: string) => ({ requisito_id, items: { create: (evidenciasPorRequisito[requisito_id] ?? []).map((requisito_item_id) => ({ requisito_item_id })) } })) }, cronograma_id: cronogramaId, actividad, documento, vigencia, frecuencia, fecha_inicio: dateOnly(fechaInicio),
         codigo_formato: body.codigo_formato ? String(body.codigo_formato).slice(0, 100) : null,
         fecha_limite: fecha ? dateOnly(fecha) : null,
         medio_entrega: ['CORREO', 'WHATSAPP', 'ONEDRIVE', 'FISICO', 'APLICACION_MOVIL'].includes(body.medio_entrega) ? body.medio_entrega : 'OTRO',

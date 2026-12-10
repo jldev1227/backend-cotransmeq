@@ -61,7 +61,7 @@ function anioBogota(): number {
   return Number(new Intl.DateTimeFormat('en', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date()))
 }
 
-const ESTADOS_PENDIENTES = new Set(['PENDIENTE', 'SOLICITADA', 'REQUIERE_AJUSTE'])
+const ESTADOS_PENDIENTES = new Set(['PENDIENTE', 'SOLICITADA', 'REQUIERE_AJUSTE', 'RECIBIDA'])
 
 function diaISO(value: unknown): string | null {
   if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10)
@@ -101,13 +101,14 @@ function fechasPeriodoFallback(period: any, frecuencia: string | null | undefine
 }
 
 /** Evita mostrar periodos futuros y conserva los periodos vencidos que aún requieren entrega. */
-function periodoVisible(period: any, frecuencia: string | null | undefined, hoy: string): boolean {
+function periodoVisible(period: any, frecuencia: string | null | undefined, hoy: string, fechaInicio?: string | null): boolean {
   const [inicioFallback, finFallback] = fechasPeriodoFallback(period, frecuencia)
   const desde = diaISO(period.periodo_desde) ?? inicioFallback
   const hasta = diaISO(period.periodo_hasta) ?? finFallback
 
   // Si una fila antigua no permite inferir sus fechas, no ocultamos su acceso.
   if (!desde) return true
+  if (fechaInicio && hasta && hasta < fechaInicio) return false
   if (desde > hoy) return false
   return !(hasta && hasta < hoy) || ESTADOS_PENDIENTES.has(String(period.estado))
 }
@@ -143,8 +144,11 @@ async function evidenciaPropia(periodId: string, evidenceId: string, actor: Acto
 }
 
 function asegurarPeriodoAbierto(period: any) {
-  if (['RECIBIDA', 'APROBADA', 'NO_APLICA'].includes(period.estado)) {
-    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya fue entregada. Si requiere cambios, espera una solicitud de ajuste.')
+  if (['APROBADA', 'NO_APLICA'].includes(period.estado)) {
+    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya tiene un veredicto y no permite modificar sus soportes.')
+  }
+  if (period.estado === 'RECIBIDA' && period.evidencia?.estado !== 'CARGADA') {
+    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta evidencia ya tiene un veredicto y no permite modificar sus soportes.')
   }
 }
 
@@ -198,7 +202,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
     orderBy: { created_at: 'desc' },
   })
   return destinatarios.flatMap((recipient: any) => recipient.seguimientos
-    .filter((period: any) => periodoVisible(period, recipient.asignacion.frecuencia, hoy))
+    .filter((period: any) => periodoVisible(period, recipient.asignacion.frecuencia, hoy, diaISO(recipient.asignacion.fecha_inicio)))
     .map((period: any) => ({
     id: period.id,
     vigencia: period.vigencia,
@@ -223,6 +227,7 @@ async function listarActividades(actor: Actor, vigencia?: number) {
       actividad: recipient.asignacion.actividad,
       documento: recipient.asignacion.documento,
       formato: recipient.asignacion.codigo_formato,
+      fecha_inicio: recipient.asignacion.fecha_inicio,
       fecha_limite: recipient.asignacion.fecha_limite,
       instrucciones: recipient.asignacion.instrucciones,
       requisito: recipient.asignacion.requisito,
@@ -234,8 +239,11 @@ async function listarActividades(actor: Actor, vigencia?: number) {
 
 async function iniciarEntrega(periodId: string, actor: Actor, observacion?: unknown) {
   const period = await periodoPropio(periodId, actor)
+  if (period.estado === 'RECIBIDA' && period.evidencia_id && period.evidencia?.estado === 'CARGADA') {
+    return { evidencia_id: period.evidencia_id, reanudada: true }
+  }
   if (['RECIBIDA', 'APROBADA', 'NO_APLICA'].includes(period.estado)) {
-    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya fue entregada. Si requiere cambios, espera una solicitud de ajuste.')
+    fail(409, 'HSEQ_ENTREGA_CERRADA', 'Esta actividad ya tiene un veredicto y no permite modificar sus soportes.')
   }
 
   /// Una actividad que requiere ajustes recibe una ficha nueva; el soporte anterior
@@ -357,6 +365,25 @@ async function finalizarEntrega(periodId: string, evidenceId: string, actor: Act
   /// El teléfono puede perder la respuesta después de guardar. Repetir el envío
   /// de la misma evidencia debe confirmar el resultado y no parecer un fallo.
   if (period.estado === 'RECIBIDA' && period.evidencia_id === evidenceId) {
+    if (body?.actualizar === true) {
+      asegurarPeriodoAbierto(period)
+      const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+      if (!count) fail(422, 'HSEQ_INTEGRIDAD_ARCHIVO', 'La entrega debe conservar al menos un archivo verificado.')
+      const today = fechaBogota()
+      const updated = await db.$transaction(async (tx: any) => {
+        const next = await tx.hseq_asignacion_seguimiento.update({ where: { id: periodId }, data: {
+          fecha_entrega: dateOnly(today), observacion: body?.observacion === undefined ? period.observacion : optionalText(body.observacion),
+        } })
+        await tx.hseq_evidencia.update({ where: { id: evidenceId }, data: { descripcion: optionalText(body?.observacion) ?? undefined } })
+        await tx.hseq_auditoria.create({ data: {
+          entidad: 'ASIGNACION_SEGUIMIENTO', entidad_id: periodId, accion: 'ACTUALIZAR_ENTREGA', actor_id: actor.id,
+          antes: { estado: period.estado, fecha_entrega: period.fecha_entrega }, despues: { estado: 'RECIBIDA', fecha_entrega: today, evidencia_id: evidenceId, archivos: count },
+        } })
+        return next
+      })
+      await notificarEntrega(updated)
+      return { ...updated, archivos_verificados: count, actualizada: true }
+    }
     const count = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO' } })
     await notificarEntrega(period)
     return { ...period, archivos_verificados: count }
@@ -385,6 +412,23 @@ async function descargarArchivo(actor: Actor, periodId: string, evidenceId: stri
   const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: fileId, evidencia_id: evidenceId, estado: 'VERIFICADO' } })
   if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el archivo verificado.')
   return { url: await getS3DownloadUrl(file.s3_key, file.nombre_archivo) }
+}
+
+async function retirarArchivo(actor: Actor, periodId: string, evidenceId: string, fileId: string) {
+  const { period } = await evidenciaPropia(periodId, evidenceId, actor)
+  asegurarPeriodoAbierto(period)
+  const file = await db.hseq_evidencia_archivo.findFirst({ where: { id: fileId, evidencia_id: evidenceId, estado: 'VERIFICADO' } })
+  if (!file) fail(404, 'HSEQ_NO_ENCONTRADO', 'No se encontró el archivo activo de esta entrega.')
+  const remaining = await db.hseq_evidencia_archivo.count({ where: { evidencia_id: evidenceId, estado: 'VERIFICADO', id: { not: fileId } } })
+  if (!remaining) fail(409, 'HSEQ_ENTREGA_CERRADA', 'Adjunta y verifica un reemplazo antes de retirar el único soporte de la entrega.')
+  await db.$transaction(async (tx: any) => {
+    await tx.hseq_evidencia_archivo.update({ where: { id: fileId }, data: { estado: 'DESCARTADO' } })
+    await tx.hseq_auditoria.create({ data: {
+      entidad: 'ARCHIVO', entidad_id: fileId, accion: 'RETIRAR_ARCHIVO_ENTREGA', actor_id: actor.id,
+      antes: { estado: 'VERIFICADO', evidencia_id: evidenceId }, despues: { estado: 'DESCARTADO', motivo: 'Retirado por la persona asignada mientras la entrega estaba en revisión.' },
+    } })
+  })
+  return { archivo_id: fileId, retirado: true }
 }
 
 async function portalAuth(request: FastifyRequest, reply: FastifyReply) {
@@ -438,6 +482,11 @@ function registerSelfRoutes(app: FastifyInstance, base: string, options: Record<
     const { seguimientoId, evidenciaId } = request.params as { seguimientoId: string; evidenciaId: string }
     const data = await finalizarEntrega(seguimientoId, evidenciaId, resolveActor(request), request.body)
     return reply.send({ success: true, data })
+  })
+
+  app.post(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/retirar`, options as any, async (request, reply) => {
+    const { seguimientoId, evidenciaId, archivoId } = request.params as { seguimientoId: string; evidenciaId: string; archivoId: string }
+    return reply.send({ success: true, data: await retirarArchivo(resolveActor(request), seguimientoId, evidenciaId, archivoId) })
   })
 
   app.get(`${base}/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/descargar`, options as any, async (request, reply) => {

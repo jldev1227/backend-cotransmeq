@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma'
 import crypto from 'crypto'
 import type { CreateFormularioAsistenciaInput, UpdateFormularioAsistenciaInput, CreateRespuestaAsistenciaInput } from './asistencias.schema'
-import { AudienciaError, buscarActividad, crearActividadConDestinatarios, normalizarAudiencia } from '../audiencias/audiencias.service'
+import { AudienciaError, buscarActividad, crearActividadConDestinatarios } from '../audiencias/audiencias.service'
 
 /** Filtros del listado: los mismos para la tabla, «Seleccionar todos» y «Descargar todas». */
 export interface FiltrosFormularios {
@@ -407,20 +407,19 @@ export class AsistenciasService {
         select: { id: true, persona_documento: true }
       })
       const coincidencias = candidatos.filter((x) => (x.persona_documento ?? '').replace(/\D/g, '') === documento)
-      if (coincidencias.length > 1) throw new Error('La identificación coincide con más de un destinatario; firma desde la app con tu sesión')
-      if (!coincidencias.length && normalizarAudiencia(actividad.audiencia).modo !== 'TODOS') {
-        throw new Error('Tu identificación no está entre los convocados a esta asistencia. Consulta el grupo destinatario con quien la organizó.')
-      }
-      destinatarioId = coincidencias[0]?.id ?? null
+      // El enlace público siempre admite la firma. Solo actualizamos el
+      // seguimiento cuando la identificación apunta a una única convocatoria.
+      destinatarioId = coincidencias.length === 1 ? coincidencias[0].id : null
     }
 
     const respuesta = await prisma.$transaction(async (tx) => {
       if (destinatarioId) {
-        const actualizado = await tx.hseq_actividad_destinatario.updateMany({
+        await tx.hseq_actividad_destinatario.updateMany({
           where: { id: destinatarioId, estado: 'PENDIENTE' },
           data: { estado: 'ASISTIO', respondido_at: new Date() }
         })
-        if (!actualizado.count) throw new Error('Esta asistencia ya fue registrada para tu convocatoria')
+        // Si el cupo se marcó desde otra respuesta concurrente, la respuesta pública
+        // sigue guardándose; el seguimiento es informativo y no controla el acceso.
       }
       return tx.respuestas_asistencia.create({
         data: {

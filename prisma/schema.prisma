@@ -7127,6 +7127,7 @@ model hseq_asignacion {
   codigo_formato String?   @db.VarChar(100)
   vigencia       Int
   frecuencia     String    @default("MENSUAL") @db.VarChar(20)
+  fecha_inicio   DateTime  @db.Date
   fecha_limite   DateTime? @db.Date
   medio_entrega  String    @default("OTRO") @db.VarChar(40)
   instrucciones  String?
@@ -7142,6 +7143,7 @@ model hseq_asignacion {
   destinatarios hseq_asignacion_destinatario[]
 
   @@index([vigencia, fecha_limite])
+  @@index([vigencia, fecha_inicio])
   @@index([requisito_id])
   @@index([deleted_at])
 }

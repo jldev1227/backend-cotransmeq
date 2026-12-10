@@ -75,6 +75,20 @@ function preguntaParaPdf(p: any) {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function normalizarDocumentoConvocatoria(valor: unknown) {
+  return String(valor ?? '').replace(/\D/g, '')
+}
+
+function normalizarNombreConvocatoria(valor: unknown) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es-CO')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 function esFechaISO(fecha?: string): fecha is string {
@@ -460,26 +474,41 @@ export const EvaluacionesController = {
     let destinatarioId: string | null = null;
     let marcaEnvio: Date | null = null;
     if (actividad?.seguimiento) {
-      const documento = data.numero_documento.replace(/\D/g, '');
+      /// El enlace público permite responder a cualquier persona. La lista de
+      /// destinatarios solo alimenta el seguimiento; nunca decide si se guarda
+      /// la respuesta. Se intenta asociar por documento y, si no coincide, por
+      /// nombre completo. Si hay ambigüedad, se conserva la respuesta sin
+      /// cambiar el estado de ningún convocado.
       const candidatos = await prisma.hseq_actividad_destinatario.findMany({
-        where: { actividad_id: actividad.id, estado: 'PENDIENTE', persona_documento: { not: null } },
-        select: { id: true, persona_documento: true }
+        where: { actividad_id: actividad.id },
+        select: { id: true, persona_documento: true, persona_nombre: true, estado: true }
       });
-      const coincidencias = candidatos.filter((persona) => (persona.persona_documento ?? '').replace(/\D/g, '') === documento);
-      if (coincidencias.length !== 1) {
-        return res.status(403).send({
-          success: false,
-          code: 'FUERA_DE_CONVOCATORIA',
-          message: coincidencias.length ? 'La identificación coincide con más de un destinatario. Responde desde la app con tu sesión.' : 'Esta evaluación está dirigida a un grupo específico. Verifica que tu identificación esté en la convocatoria.'
+      const documento = normalizarDocumentoConvocatoria(data.numero_documento);
+      const nombre = normalizarNombreConvocatoria(data.nombre_completo);
+      const porDocumento = documento
+        ? candidatos.filter((persona) => normalizarDocumentoConvocatoria(persona.persona_documento) === documento)
+        : [];
+      const porNombre = nombre
+        ? candidatos.filter((persona) => normalizarNombreConvocatoria(persona.persona_nombre) === nombre)
+        : [];
+      const coincidencias = porDocumento.length === 1
+        ? porDocumento
+        : porDocumento.length > 1
+          ? porDocumento.filter((persona) => porNombre.some((coincide) => coincide.id === persona.id))
+          : porNombre;
+      const destinatario = coincidencias.length === 1 ? coincidencias[0] : null;
+
+      if (destinatario?.estado === 'PENDIENTE') {
+        const marca = new Date();
+        const reclamado = await prisma.hseq_actividad_destinatario.updateMany({
+          where: { id: destinatario.id, estado: 'PENDIENTE' },
+          data: { estado: 'RESPONDIDA', respondido_at: marca }
         });
+        if (reclamado.count) {
+          destinatarioId = destinatario.id;
+          marcaEnvio = marca;
+        }
       }
-      destinatarioId = coincidencias[0].id;
-      marcaEnvio = new Date();
-      const reclamado = await prisma.hseq_actividad_destinatario.updateMany({
-        where: { id: destinatarioId, estado: 'PENDIENTE' },
-        data: { estado: 'RESPONDIDA', respondido_at: marcaEnvio }
-      });
-      if (!reclamado.count) return res.status(409).send({ success: false, code: 'YA_RESPONDIO', message: 'Esta evaluación ya fue respondida para tu convocatoria.' });
     }
 
     let resultado;
