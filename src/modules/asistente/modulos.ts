@@ -39,6 +39,7 @@ export const MODULOS_APP: readonly ModuloApp[] = [
   { id: 'clientes', etiqueta: 'Clientes', ruta: '/dashboard/clientes', alias: ['empresas'] },
   { id: 'sarlaft', etiqueta: 'SARLAFT / PTEE', ruta: '/dashboard/sarlaft', alias: ['ptee', 'cumplimiento'] },
   { id: 'solicitudes', etiqueta: 'Solicitudes web', ruta: '/dashboard/solicitudes', alias: ['bandeja de entrada', 'cotizaciones web', 'solicitudes de la página', 'formulario de contacto'] },
+  { id: 'control-visitantes', etiqueta: 'Control visitantes', ruta: '/dashboard/control-visitantes', alias: ['ingreso visitantes', 'registro de visitas', 'QR visitantes'] },
   { id: 'asistencias', etiqueta: 'Asistencias', ruta: '/dashboard/asistencias' },
   {
     id: 'acciones-correctivas',

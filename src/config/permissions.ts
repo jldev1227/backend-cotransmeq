@@ -167,6 +167,12 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
     description: 'Formularios de asistencia'
   },
 
+  'control-visitantes': {
+    full: ['administracion'],
+    read: ['hseq'],
+    description: 'Consulta de registros de ingreso de visitantes'
+  },
+
   'plan-trabajo': {
     full: ['administracion', 'hseq'],
     read: ['operaciones', 'contabilidad', 'facturacion', 'talento_humano', 'mantenimiento'],

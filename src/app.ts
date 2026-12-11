@@ -27,6 +27,7 @@ import { municipiosRoutes } from './modules/municipios/municipios.routes'
 import { conductoresRoutes } from './modules/conductores/conductores.routes'
 import { conductoresDocumentosRoutes } from './modules/conductores-documentos/conductores-documentos.routes'
 import { asistenciasRoutes } from './modules/asistencias/asistencias.routes'
+import { controlVisitantesRoutes } from './modules/control-visitantes/control-visitantes.routes'
 import { accionesCorrectivasRoutes } from './modules/acciones-correctivas/acciones-correctivas.routes'
 import { hseqRoutes } from './modules/hseq/hseq.routes'
 import { hseqMisActividadesRoutes } from './modules/hseq/hseq-mis-actividades.routes'
@@ -213,6 +214,7 @@ export function buildApp() {
     app.register(conductoresRoutes, { prefix: '/api' })
     app.register(conductoresDocumentosRoutes, { prefix: '/api' })
     app.register(asistenciasRoutes, { prefix: '/api' })
+    app.register(controlVisitantesRoutes, { prefix: '/api' })
     app.register(induccionesRoutes, { prefix: '/api' })
     app.register(accionesCorrectivasRoutes, { prefix: '/api' })
     app.register(hseqRoutes, { prefix: '/api' })
