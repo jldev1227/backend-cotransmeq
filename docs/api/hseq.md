@@ -22,6 +22,7 @@ La ruta `/dashboard/plan-trabajo` contiene únicamente el Centro de evidencias. 
 | POST | `/api/hseq/sedes` | escritura | Crea una sede |
 | GET | `/api/hseq/responsables` | lectura | Usuarios administrativos y conductores activos para los selectores |
 | GET | `/api/hseq/requisitos` | lectura | Consulta catálogo y filtros de requisitos |
+| PATCH | `/api/hseq/requisitos/:id` | `plan-trabajo:full` | Actualiza requisito, ítems y relaciones normativas |
 | POST | `/api/hseq/requisitos` | escritura | Crea requisitos propios con sus ítems esperados |
 | GET | `/api/hseq/evidencias` | lectura | Consulta por vigencia/estado/búsqueda |
 | POST | `/api/hseq/evidencias` | `plan-trabajo:limited` | Crea evidencia con vínculos e ítems seleccionados |
@@ -101,6 +102,8 @@ Aplicar antes del despliegue `20261202120000_hseq_gestion_evidencias`. Es aditiv
 
 Validación aislada: `npx vitest run --config vitest.hseq.config.ts` (Prisma y S3 simulados; no accede a producción).
 
+| POST | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/retirar` | JWT + asignación propia | Retira un archivo del borrador de entrega |
+| POST | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/retirar` | JWT + asignación propia | Retira un archivo del borrador de entrega |
 | PUT | `/api/hseq/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | `mis-actividades` + propietario | Respaldo multipart de subida para redes que bloquean S3 |
 | PUT | `/api/conductor-portal/mis-actividades/:seguimientoId/evidencia/:evidenciaId/archivos/:archivoId/contenido` | Token del portal + propietario | Respaldo multipart de subida para redes que bloquean S3 |
 
