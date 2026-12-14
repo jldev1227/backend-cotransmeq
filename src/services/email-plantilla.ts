@@ -35,6 +35,7 @@ export type MascotaReaccion =
 export const MARCA = {
   nombre: 'Cotransmeq',
   razonSocial: 'Cotransmeq S.A.S.',
+  origenPublico: 'https://app.cotransmeq.com',
   /** Alto del logotipo en el correo; el PNG de cada marca trae márgenes distintos. */
   logoAlto: 56,
   logoPorDefecto: LOGO_EMAIL_URL_POR_DEFECTO,
@@ -99,18 +100,24 @@ export function textoAHtml(valor: string): string {
 /**
  * Origen público del frontend, para los recursos estáticos del correo.
  *
- * `FRONTEND_URL` puede traer varios orígenes separados por coma (CORS); se
- * toma el primero. Como respaldo, la URL dedicada a correos y, por último,
- * el localhost de desarrollo.
+ * Para correos se prefiere el origen dedicado. Si la configuración apunta a
+ * localhost (útil para enlaces de desarrollo, pero inaccesible desde Gmail),
+ * se usa el dominio público de la app de esta marca.
  */
 export function origenFrontend(): string {
-  const primero = (env.FRONTEND_URL ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean)[0]
-  if (primero) return primero.replace(/\/+$/, '')
-  if (env.EMAIL_FRONTEND_URL?.trim()) return env.EMAIL_FRONTEND_URL.trim().replace(/\/+$/, '')
-  return 'http://localhost:5173'
+  const publico = (valor?: string): string | null => {
+    const primero = (valor ?? '').split(',').map((origen) => origen.trim()).find(Boolean)
+    if (!primero) return null
+    try {
+      const url = new URL(primero)
+      if (!['http:', 'https:'].includes(url.protocol)) return null
+      if (['localhost', '127.0.0.1', '::1'].includes(url.hostname)) return null
+      return primero.replace(/\/+$/, '')
+    } catch {
+      return null
+    }
+  }
+  return publico(env.EMAIL_FRONTEND_URL) ?? publico(env.FRONTEND_URL) ?? MARCA.origenPublico
 }
 
 /** URL pública absoluta de la mascota en PNG. */

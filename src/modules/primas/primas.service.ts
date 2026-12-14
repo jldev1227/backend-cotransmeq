@@ -107,6 +107,7 @@ export const PrimasService = {
               select: {
                 firmas_primas: {
                   where: {
+                    estado: 'Activa',
                     firma_url: { not: '' },
                     NOT: { firma_url: 'pending' },
                   },
@@ -478,10 +479,8 @@ export const PrimasService = {
 
   /**
    * Obtener firma de una prima para el dashboard de admin.
-   * Orden de prioridad:
-   *   1) Firma propia de la prima (firmas_primas)
-   *   2) Fallback: firma de desprendible del mismo conductor del mismo mes/año
-   *      (liquidaciones con periodo_end ±1 mes del mes/año de la prima)
+   * Solo devuelve la firma propia de la prima. Una firma de nómina no acredita
+   * que el conductor haya recibido y firmado este desprendible.
    *
    * Devuelve la imagen como data URL base64 lista para incrustar en PDF.
    */
@@ -498,6 +497,7 @@ export const PrimasService = {
     const firmaPropia = await prisma.firmas_primas.findFirst({
       where: {
         prima_id: id,
+        estado: 'Activa',
         firma_url: { not: "" },
         NOT: { firma_url: "pending" }
       },
@@ -514,52 +514,7 @@ export const PrimasService = {
           liquidacion_id: null
         };
       } catch {
-        // Continuar al fallback si falla la lectura desde S3
-      }
-    }
-
-    // 2) Fallback: firma de desprendible del mismo mes/año (±1 mes)
-    const candidatos: Array<{ anio: number; mes: number }> = [];
-    for (let offset = -1; offset <= 1; offset++) {
-      const d = new Date(prima.anio, prima.mes - 1 + offset, 1);
-      candidatos.push({ anio: d.getFullYear(), mes: d.getMonth() + 1 });
-    }
-
-    const otrasFirmas = await prisma.firmas_desprendibles.findMany({
-      where: {
-        conductor_id: prima.conductor_id,
-        firma_url: { not: "" },
-        NOT: { firma_url: "pending" }
-      },
-      include: {
-        liquidaciones: {
-          select: { id: true, periodo_start: true, periodo_end: true }
-        }
-      },
-      orderBy: { fecha_firma: "desc" }
-    });
-
-    for (const f of otrasFirmas) {
-      if (!f.liquidaciones?.periodo_end) continue;
-      const fecha = new Date(
-        f.liquidaciones.periodo_end +
-          (f.liquidaciones.periodo_end.length === 10 ? "T00:00:00" : "")
-      );
-      if (isNaN(fecha.getTime())) continue;
-      const match = candidatos.some(
-        (c) => c.anio === fecha.getFullYear() && c.mes === fecha.getMonth() + 1
-      );
-      if (!match) continue;
-      try {
-        const firmaBase64 = await getS3ObjectAsBase64(f.firma_s3_key);
-        return {
-          presignedUrl: firmaBase64,
-          fecha_firma: f.fecha_firma,
-          origen: "nomina" as const,
-          liquidacion_id: f.liquidacion_id
-        };
-      } catch {
-        continue;
+        // No presentar otra firma como si correspondiera a esta prima.
       }
     }
 

@@ -1,0 +1,2 @@
+ALTER TABLE "primas"
+ADD COLUMN "visible_portal" BOOLEAN NOT NULL DEFAULT TRUE;
