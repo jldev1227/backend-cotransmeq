@@ -435,7 +435,8 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
         const primasConductor = await prisma.primas.findMany({
           where: {
             conductor_id: conductor.id,
-            deleted_at: null
+            deleted_at: null,
+            visible_portal: true
           },
           select: {
             id: true,
@@ -671,6 +672,51 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
       }
     })
 
+    // ─── PDF de prima (disponible antes y después de la firma) ───
+    protectedApp.get('/conductor-portal/primas/:id/pdf', {
+      schema: {
+        description: 'Generar el desprendible de prima con sello de empresa y firma propia si ya existe',
+        tags: ['conductor-portal'],
+        params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }
+      }
+    }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+      try {
+        const conductor = (request as any).conductorPortal
+        const prima = await prisma.primas.findFirst({
+          where: { id: request.params.id, conductor_id: conductor.id, deleted_at: null, visible_portal: true },
+          select: { id: true, mes: true, anio: true }
+        })
+        if (!prima) return reply.status(404).send({ success: false, message: 'Prima no encontrada' })
+        const authorization = request.headers.authorization ?? ''
+        const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
+        if (!token) return reply.status(401).send({ success: false, message: 'Sesión no válida' })
+        const sesion = {
+          token,
+          conductor: {
+            id: conductor.id,
+            nombre: conductor.nombre ?? '',
+            apellido: conductor.apellido ?? '',
+            numero_identificacion: conductor.numero_identificacion ?? conductor.cedula ?? ''
+          },
+          expiresAt: new Date(Date.now() + 120_000).toISOString()
+        }
+        const resultado = await resultadoDePagina<{ ok: boolean; base64?: string; error?: string }>({
+          url: `${origenDelPortal()}/public/portal/primas/imprimir/${encodeURIComponent(prima.id)}`,
+          seedLocalStorage: { [env.PORTAL_SESSION_STORAGE_KEY]: JSON.stringify(sesion) },
+          global: '__prima'
+        })
+        if (!resultado?.ok || !resultado.base64) throw new Error(resultado?.error || 'La página no generó el desprendible de prima.')
+        const buffer = Buffer.from(resultado.base64, 'base64')
+        reply.header('Content-Type', 'application/pdf')
+        reply.header('Content-Disposition', `inline; filename="prima-${prima.anio}-${String(prima.mes).padStart(2, '0')}.pdf"`)
+        reply.header('Cache-Control', 'private, no-store')
+        return reply.send(buffer)
+      } catch (err: any) {
+        request.log.error({ error: err }, 'Error generando PDF de prima para conductor')
+        return reply.status(500).send({ success: false, message: err.message || 'No fue posible generar el desprendible de prima' })
+      }
+    })
+
     // ─── Ver prima con firma reutilizada del desprendible ───
     protectedApp.get('/conductor-portal/prima/:id', {
       schema: {
@@ -691,7 +737,8 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
           where: {
             id,
             conductor_id: conductor.id,
-            deleted_at: null
+            deleted_at: null,
+            visible_portal: true
           }
         })
 
@@ -1149,7 +1196,7 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
         const conductor = (request as any).conductorPortal
 
         const primas = await prisma.primas.findMany({
-          where: { conductor_id: conductor.id, deleted_at: null },
+          where: { conductor_id: conductor.id, deleted_at: null, visible_portal: true },
           orderBy: [{ anio: 'desc' }, { mes: 'desc' }]
         })
 
@@ -1236,7 +1283,7 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
 
         // 1. Verificar que la prima pertenece al conductor
         const prima = await prisma.primas.findFirst({
-          where: { id, conductor_id: conductor.id, deleted_at: null },
+          where: { id, conductor_id: conductor.id, deleted_at: null, visible_portal: true },
           select: { id: true }
         })
         if (!prima) {
@@ -1351,7 +1398,7 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
         const { id } = request.params
 
         const prima = await prisma.primas.findFirst({
-          where: { id, conductor_id: conductor.id, deleted_at: null }
+          where: { id, conductor_id: conductor.id, deleted_at: null, visible_portal: true }
         })
 
         if (!prima) {
@@ -1488,7 +1535,7 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
         const { id } = request.params
 
         const prima = await prisma.primas.findFirst({
-          where: { id, conductor_id: conductor.id, deleted_at: null },
+          where: { id, conductor_id: conductor.id, deleted_at: null, visible_portal: true },
           select: { id: true, anio: true, mes: true }
         })
         if (!prima) {

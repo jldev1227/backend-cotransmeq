@@ -6,6 +6,9 @@ import { prisma } from "../../config/prisma";
 import { env } from "../../config/env";
 import { EmailService } from "../../services/email.service";
 import { tokenPortalVigente } from "../conductor-portal/portal-token.service";
+import { envioPrimasQueueService } from "../../queue/envio-primas-queue.service";
+import { PrimasEnviosService } from "./primas-envios.service";
+import { enviarPushConductor } from "../conductor-portal/conductor-push.service";
 
 const MESES_NOMBRES = [
   '',
@@ -35,6 +38,81 @@ export async function primasRoutes(app: FastifyInstance) {
 
   // GET /api/primas/buscar - Buscar primas por conductor y período
   app.get("/primas/buscar", PrimasController.buscarPorConductorPeriodo);
+
+  // Control persistente de disponibilidad en el portal del conductor.
+  app.patch("/primas/portal-visible", async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = request.body as { primaIds?: string[]; visible?: boolean };
+    const ids = Array.isArray(body?.primaIds)
+      ? [...new Set(body.primaIds.filter((id) => typeof id === "string" && id.length > 0))].slice(0, 150)
+      : [];
+    if (!ids.length || typeof body?.visible !== "boolean") {
+      return reply.status(400).send({ success: false, message: "Indica las primas y su estado de visibilidad." });
+    }
+    const result = await prisma.primas.updateMany({
+      where: { id: { in: ids }, deleted_at: null },
+      data: { visible_portal: body.visible }
+    });
+    return reply.send({ success: true, data: { updated: result.count, visible: body.visible } });
+  });
+
+  // Cola de correo, independiente del aviso in app.
+  app.post("/primas/enviar/cola", async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = request.body as { primasIds?: string[] };
+    const ids = Array.isArray(body?.primasIds) ? [...new Set(body.primasIds)].slice(0, 150) : [];
+    if (!ids.length) return reply.status(400).send({ success: false, message: "Selecciona al menos una prima." });
+    const actor = (request as any).user ?? {};
+    const userId = String(actor.id ?? actor.sub ?? "");
+    if (!userId) return reply.status(401).send({ success: false, message: "Sesión no válida." });
+    try {
+      const jobId = envioPrimasQueueService.encolar(ids, userId, String(actor.nombre ?? actor.name ?? "Usuario"));
+      return reply.send({ success: true, data: { job_id: jobId, total: ids.length } });
+    } catch (error: any) {
+      return reply.status(409).send({ success: false, message: error.message ?? "No se pudo encolar el envío." });
+    }
+  });
+
+  app.get("/primas/envios/job/:jobId", async (request: FastifyRequest, reply: FastifyReply) => {
+    const { jobId } = request.params as { jobId: string };
+    const job = envioPrimasQueueService.estado(jobId);
+    if (!job) return reply.status(404).send({ success: false, message: "El envío ya no está disponible." });
+    const actor = (request as any).user ?? {};
+    if (job.userId !== String(actor.id ?? actor.sub ?? "")) return reply.status(404).send({ success: false, message: "El envío ya no está disponible." });
+    return reply.send({ success: true, data: job });
+  });
+
+  app.get("/primas/:id/envios", async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    return reply.send({ success: true, data: await PrimasEnviosService.historial(id) });
+  });
+
+  // Aviso in app/push es manual y puede repetirse sin volver a enviar el correo.
+  app.post("/primas/notificar", async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = request.body as { primasIds?: string[] };
+    const ids = Array.isArray(body?.primasIds) ? [...new Set(body.primasIds)].slice(0, 150) : [];
+    if (!ids.length) return reply.status(400).send({ success: false, message: "Selecciona al menos una prima." });
+    const primas = await prisma.primas.findMany({
+      where: { id: { in: ids }, deleted_at: null },
+      include: { conductores: { select: { id: true, nombre: true, apellido: true } } },
+    });
+    const resultados = [];
+    for (const prima of primas) {
+      const conductor = prima.conductores;
+      const periodo = `${MESES_NOMBRES[prima.mes] ?? prima.mes} ${prima.anio}`;
+      const titulo = "Tu prima está disponible para firma";
+      const cuerpo = `Consulta y firma el desprendible de prima de ${periodo}.`;
+      const datos = { type: "PRIMA_DISPONIBLE", route: `/primas/${prima.id}`, tab: "primas", prima_id: prima.id };
+      const inbox = await prisma.conductor_notification.create({ data: { conductor_id: conductor.id, prima_id: prima.id, tipo: "PRIMA_DISPONIBLE", titulo, cuerpo, datos } });
+      const push = await enviarPushConductor({ conductorId: conductor.id, notificacionId: inbox.id, titulo, cuerpo, datos, canal: "nomina" });
+      resultados.push({ primaId: prima.id, conductor: `${conductor.nombre} ${conductor.apellido ?? ""}`.trim(), estado: push });
+    }
+    return reply.send({ success: true, data: { total: resultados.length, resultados } });
+  });
+
+  app.get("/primas/:id/notificaciones", async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = request.params as { id: string };
+    const data = await prisma.conductor_notification.findMany({ where: { prima_id: id }, orderBy: { created_at: "desc" }, take: 50 });
+    return reply.send({ success: true, data });
+  });
 
   // GET /api/primas/:id/firma-enriquecida - Firma con fallback a nómina (auth admin)
   // Debe declararse ANTES que /primas/:id para que no la capture el wildcard

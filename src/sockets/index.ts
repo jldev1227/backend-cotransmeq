@@ -9,6 +9,7 @@ import { bulkSaveLiquidacionTerceroService } from '../queue/bulk-save-liquidacio
 import { envioLiquidacionesQueueService } from '../queue/envio-liquidaciones-queue.service'
 import { borradorNominaQueueService } from '../queue/borrador-nomina-queue.service'
 import { envioNominaQueueService } from '../queue/envio-nomina-queue.service'
+import { envioPrimasQueueService } from '../queue/envio-primas-queue.service'
 import { installSocketAuth, corsOrigins, resolveActor, getSocketUser } from './auth'
 import { registerSheetGateway } from './sheet.gateway'
 import { enviarWebPush } from '../modules/notificaciones/web-push.service'
@@ -253,6 +254,10 @@ export function initSockets(server: HttpServer) {
   // room del libro del periodo, para que los canvas abiertos lo pinten sin
   // recargar.
   envioNominaQueueService.setEmitter((target, event, data) => {
+    if (target.room) io.to(target.room).emit(event, data)
+    if (target.userId) io.to(`user-${target.userId}`).emit(event, data)
+  })
+  envioPrimasQueueService.setEmitter((target, event, data) => {
     if (target.room) io.to(target.room).emit(event, data)
     if (target.userId) io.to(`user-${target.userId}`).emit(event, data)
   })
