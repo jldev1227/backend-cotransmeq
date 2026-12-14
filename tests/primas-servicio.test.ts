@@ -400,14 +400,13 @@ describe('Firma enriquecida: la propia primero, si no la del desprendible del mi
     expect(f).toMatchObject({ origen: 'prima', liquidacion_id: null, presignedUrl: `data:image/png;base64,${MARCA}/propia.png` })
   })
 
-  it('sin firma propia usa la del desprendible del mes vecino, no la más reciente', async () => {
-    /// Junio admite mayo, junio y julio: la de julio, aunque haya otra más
-    /// nueva de septiembre. Una firma «pending» propia no cuenta como firma.
+  it('sin firma propia no reutiliza la firma de nómina en el desprendible de prima', async () => {
+    /// La firma del desprendible de nómina no acredita que el conductor haya
+    /// firmado esta prima. Una firma «pending» propia tampoco cuenta como firma.
     const id = await sembrarPrima({ conductor: conductorFirmaId, mes: 6, anio: 2026, prima: 500_000 })
     await firmarPrima(id, conductorFirmaId, 'pending')
     const f: any = await PrimasService.obtenerFirmaEnriquecida(id)
-    expect(f).toMatchObject({ origen: 'nomina', liquidacion_id: liqJulio })
-    expect(f.presignedUrl).toContain(`desprendible-${liqJulio}`)
+    expect(f).toBeNull()
   })
 
   it('sin ninguna firma en la ventana devuelve null, no la de otro periodo', async () => {
