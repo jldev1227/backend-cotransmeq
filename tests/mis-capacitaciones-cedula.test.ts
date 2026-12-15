@@ -232,7 +232,7 @@ describe('declarar la cédula al firmar', () => {
     expect(db.usuario.numero_documento).toBe('3333333')
   })
 
-  it('si ya firmó en la web con esa cédula, responde 409 pero deja la cédula guardada', async () => {
+  it('permite firmar de nuevo desde otro dispositivo con la misma cédula', async () => {
     db.firmas = [{
       formulario_id: 'form-1', numero_documento: '3333333', device_fingerprint: 'web-xyz',
       firma: FIRMA, created_at: new Date('2026-10-10T10:00:00Z')
@@ -240,8 +240,9 @@ describe('declarar la cédula al firmar', () => {
 
     const res = await firmar({ firma: FIRMA, numero_documento: '3333333' })
 
-    expect(res.statusCode).toBe(409)
-    expect(db.escrituras).toEqual(['cedula'])
+    expect(res.statusCode).toBe(201)
+    expect(db.escrituras).toEqual(['firma', 'cedula'])
+    expect(db.firmas).toHaveLength(2)
     expect(db.usuario.numero_documento).toBe('3333333')
   })
 

@@ -160,7 +160,7 @@ describe('Asistencias - Respuestas CRUD', () => {
       expect(formulario?._count?.respuestas).toBe(2)
     })
 
-    it('debe rechazar respuesta duplicada del mismo dispositivo (device_fingerprint)', async () => {
+    it('permite respuestas ilimitadas desde el mismo dispositivo y con la misma identificación', async () => {
       const input: CreateRespuestaAsistenciaInput = {
         formulario_id: testFormularioId,
         nombre_completo: 'Juan Pérez',
@@ -176,17 +176,16 @@ describe('Asistencias - Respuestas CRUD', () => {
       // Primera respuesta exitosa
       await crearRespuesta(input)
 
-      // Segunda respuesta con el mismo fingerprint debe fallar
+      // Una segunda firma de la misma persona y huella también se conserva.
       const input2: CreateRespuestaAsistenciaInput = {
         ...input,
-        nombre_completo: 'Otro Nombre',
-        numero_documento: '9999999999',
-        device_fingerprint: 'fp_duplicado' // Mismo fingerprint
+        device_fingerprint: 'fp_duplicado'
       }
 
-      await expect(async () => {
-        await crearRespuesta(input2)
-      }).rejects.toThrow()
+      const primera = await prisma.respuestas_asistencia.findFirst({ where: { formulario_id: testFormularioId } })
+      const segunda = await crearRespuesta(input2)
+      expect(segunda.id).not.toBe(primera?.id)
+      expect(await prisma.respuestas_asistencia.count({ where: { formulario_id: testFormularioId } })).toBe(2)
     })
 
     it('debe rechazar respuesta en formulario inactivo', async () => {
@@ -337,7 +336,7 @@ describe('Asistencias - Respuestas CRUD', () => {
       }).rejects.toThrow()
     })
 
-    it('debe fallar si falta el device_fingerprint', async () => {
+    it('permite enviar sin device_fingerprint', async () => {
       const input: any = {
         formulario_id: testFormularioId,
         nombre_completo: 'Test Usuario',
@@ -349,9 +348,8 @@ describe('Asistencias - Respuestas CRUD', () => {
         user_agent: 'test'
       }
 
-      await expect(async () => {
-        await crearRespuesta(input)
-      }).rejects.toThrow()
+      const respuesta = await crearRespuesta(input)
+      expect(respuesta.device_fingerprint).toBeNull()
     })
 
     it('debe fallar con formulario_id inválido', async () => {
