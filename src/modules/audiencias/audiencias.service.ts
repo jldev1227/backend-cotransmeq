@@ -167,19 +167,32 @@ export async function buscarActividad(tipo: TipoActividad, id: string, db: typeo
   return db.hseq_actividad.findUnique({ where: { evaluacion_id: id } })
 }
 
-export async function validarDestinatario(tipo: TipoActividad, id: string, persona: PersonaActividad) {
+export async function validarDestinatario(
+  tipo: TipoActividad,
+  id: string,
+  persona: PersonaActividad,
+  opciones: { permitirCompletado?: boolean; permitirNoAsignado?: boolean } = {}
+) {
   const actividad = await buscarActividad(tipo, id)
   if (!actividad?.seguimiento) return null
   const destinatario = await prisma.hseq_actividad_destinatario.findFirst({
     where: { actividad_id: actividad.id, persona_tipo: persona.tipo, persona_id: persona.id }
   })
-  if (!destinatario) throw new AudienciaError('Esta actividad no está asignada a tu cuenta', 403)
-  if (destinatario.estado !== 'PENDIENTE') throw new AudienciaError('Esta actividad ya aparece como diligenciada o cerrada para tu cuenta', 409)
+  if (!destinatario) {
+    if (opciones.permitirNoAsignado) return null
+    throw new AudienciaError('Esta actividad no está asignada a tu cuenta', 403)
+  }
+  if (!opciones.permitirCompletado && destinatario.estado !== 'PENDIENTE') {
+    throw new AudienciaError('Esta actividad ya aparece como diligenciada o cerrada para tu cuenta', 409)
+  }
   return { actividad, destinatario }
 }
 
 export async function marcarDestinatarioCompletado(tipo: TipoActividad, id: string, persona: PersonaActividad) {
-  const resultado = await validarDestinatario(tipo, id, persona)
+  const resultado = await validarDestinatario(tipo, id, persona, {
+    permitirCompletado: tipo === 'ASISTENCIA',
+    permitirNoAsignado: tipo === 'ASISTENCIA'
+  })
   if (!resultado) return null
   const estado = tipo === 'ASISTENCIA' ? 'ASISTIO' : 'RESPONDIDA'
   return prisma.hseq_actividad_destinatario.update({

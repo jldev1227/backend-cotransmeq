@@ -351,22 +351,6 @@ export class AsistenciasService {
   }
 
   /**
-   * Verificar si un dispositivo ya respondió este formulario
-   */
-  static async verificarRespuestaExistente(formularioId: string, deviceFingerprint: string) {
-    /// Antes registraba en consola la huella y el nombre de quien firmó en cada
-    /// consulta de la ruta pública `verificar`: datos personales en los logs.
-    return prisma.respuestas_asistencia.findUnique({
-      where: {
-        formulario_id_device_fingerprint: {
-          formulario_id: formularioId,
-          device_fingerprint: deviceFingerprint
-        }
-      }
-    })
-  }
-
-  /**
    * Crear una respuesta de asistencia (público)
    */
   static async crearRespuesta(
@@ -386,16 +370,6 @@ export class AsistenciasService {
 
     if (!formulario.activo) {
       throw new Error('Este formulario ya no está disponible')
-    }
-
-    // Verificar si ya existe una respuesta de este dispositivo
-    const respuestaExistente = await this.verificarRespuestaExistente(
-      formularioId,
-      data.device_fingerprint
-    )
-
-    if (respuestaExistente) {
-      throw new Error('Ya has enviado una respuesta para este formulario')
     }
 
     const actividad = await buscarActividad('ASISTENCIA', formularioId)
@@ -432,7 +406,9 @@ export class AsistenciasService {
           firma: data.firma,
           ip_address: ipAddress,
           user_agent: userAgent,
-          device_fingerprint: data.device_fingerprint
+          // Se conserva la huella solo cuando un cliente antiguo la envía. No
+          // identifica ni limita respuestas; también puede quedar nula.
+          device_fingerprint: data.device_fingerprint ?? null
         }
       })
     })
@@ -452,14 +428,6 @@ export class AsistenciasService {
     })
 
     return respuestas
-  }
-
-  /**
-   * Obtener mi respuesta (por device fingerprint)
-   */
-  static async obtenerMiRespuesta(formularioId: string, deviceFingerprint: string) {
-    const respuesta = await this.verificarRespuestaExistente(formularioId, deviceFingerprint)
-    return respuesta
   }
 
   /**
