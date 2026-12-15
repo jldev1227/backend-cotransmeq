@@ -415,6 +415,9 @@ export async function asistenciasRoutes(app: FastifyInstance) {
 
   // Enviar respuesta (público)
   app.post('/public/asistencias/:token/responder', {
+    // La firma adjunta viaja como data URL dentro del JSON; el límite global
+    // de 1 MiB no alcanza para imágenes firmadas desde el formulario público.
+    bodyLimit: 10 * 1024 * 1024,
     schema: {
       description: 'Enviar respuesta a un formulario de asistencia (público)',
       tags: ['asistencias-public'],
