@@ -235,7 +235,7 @@ el límite por IP.
 | `cargo` | string 1–255 | sí | |
 | `numero_telefono` | string 1–20 | sí | |
 | `firma` | string | sí | Imagen en base64 |
-| `device_fingerprint` | string | sí | Huella del dispositivo |
+| `device_fingerprint` | string | no | Dato legado opcional; no limita ni identifica los envíos |
 | `pertenece_comite` | boolean | no | |
 | `nombre_comite` | string ≤ 255 | si `pertenece_comite` es `true` | Se valida, pero no se guarda |
 
@@ -250,8 +250,9 @@ El servidor añade la IP de la conexión (`request.ip`) y el user agent.
 |---|---|
 | 400 | Falta un campo obligatorio (validación de Fastify) |
 | 404 | Token desconocido |
-| 409 | Ese dispositivo ya firmó: `Ya has enviado una respuesta para este formulario` |
-| 500 | Formulario cerrado (`Este formulario ya no está disponible`), validación de zod, o dos envíos simultáneos que chocan en el índice único |
+| 500 | Formulario cerrado (`Este formulario ya no está disponible`) o error inesperado |
+
+Cada envío se guarda como una nueva respuesta, aunque venga de la misma persona o dispositivo.
 
 ## Efectos
 

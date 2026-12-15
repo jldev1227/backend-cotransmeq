@@ -10,7 +10,6 @@ import { getIo } from '../../sockets'
 import * as XLSX from 'xlsx'
 import archiver from 'archiver'
 import { PDFGeneratorService } from './pdf-generator.service'
-import { confirmacionPublica } from './asistencia-publica'
 import { prisma } from '../../config/prisma'
 import { notificarEventoMovil } from '../mis-capacitaciones/notificaciones-moviles.service'
 
@@ -323,23 +322,11 @@ export class AsistenciasController {
   }
 
   /**
-   * Verificar si ya respondí (público). Solo responde `confirmacionPublica`:
-   * si este dispositivo firmó, el nombre y la fecha.
+   * Compatibilidad con clientes antiguos. Ya no consulta ni valida huellas.
    */
   static async verificarMiRespuesta(request: FastifyRequest, reply: FastifyReply) {
     try {
       const { token } = request.params as { token: string }
-      const { device_fingerprint } = request.query as { device_fingerprint?: unknown }
-
-      /// Sin registrar la huella ni el nombre en el log: es una ruta abierta y
-      /// el log no tiene por qué guardar datos personales de cada consulta.
-      if (typeof device_fingerprint !== 'string' || !device_fingerprint) {
-        return reply.status(400).send({
-          success: false,
-          message: 'Device fingerprint es requerido'
-        })
-      }
-
       const formulario = await AsistenciasService.obtenerPorToken(token)
       if (!formulario) {
         return reply.status(404).send({
@@ -348,14 +335,11 @@ export class AsistenciasController {
         })
       }
 
-      const miRespuesta = await AsistenciasService.obtenerMiRespuesta(
-        formulario.id,
-        device_fingerprint
-      )
-
       return reply.status(200).send({
         success: true,
-        data: confirmacionPublica(miRespuesta)
+        // Compatibilidad con clientes antiguos. Las asistencias admiten
+        // respuestas ilimitadas, así que ya no se verifica por dispositivo.
+        data: { respondido: false, nombre: null, fecha: null }
       })
     } catch (error: any) {
       request.log.error(error, 'Error en verificarMiRespuesta')

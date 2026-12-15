@@ -79,7 +79,7 @@ export const createRespuestaAsistenciaSchema = z.object({
   pertenece_comite: z.boolean().optional(),
   nombre_comite: z.string().max(255).optional(),
   firma: z.string().min(1, 'La firma es requerida'), // Base64 de la imagen
-  device_fingerprint: z.string().min(1, 'El fingerprint del dispositivo es requerido')
+  device_fingerprint: z.string().max(255).optional()
 }).refine(
   (data) => {
     // Si pertenece_comite es true, nombre_comite debe estar presente

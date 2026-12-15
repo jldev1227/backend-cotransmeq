@@ -377,7 +377,7 @@ export async function asistenciasRoutes(app: FastifyInstance) {
   app.get('/public/asistencias/:token/verificar', {
     preHandler: preHandlerLimite(limiteVerificar),
     schema: {
-      description: 'Verificar si un dispositivo ya respondió el formulario',
+      description: 'Compatibilidad: la asistencia permite múltiples respuestas y no verifica el dispositivo',
       tags: ['asistencias-public'],
       params: {
         type: 'object',
@@ -426,7 +426,7 @@ export async function asistenciasRoutes(app: FastifyInstance) {
       },
       body: {
         type: 'object',
-        required: ['nombre_completo', 'numero_documento', 'cargo', 'numero_telefono', 'firma', 'device_fingerprint'],
+        required: ['nombre_completo', 'numero_documento', 'cargo', 'numero_telefono', 'firma'],
         properties: {
           nombre_completo: { type: 'string' },
           numero_documento: { type: 'string' },

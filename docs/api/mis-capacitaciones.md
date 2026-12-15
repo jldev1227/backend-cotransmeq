@@ -142,7 +142,7 @@ usuario no puede mandar otros datos.
 | 409 | `Esa cédula ya está registrada en otra cuenta…` o `Esa cédula pertenece a otra persona registrada…` (no se guarda nada) |
 | 404 | `Asistencia no encontrada` |
 | 403 | `Esta asistencia ya no está disponible` (lista inactiva) |
-| 409 | `Ya firmaste esta asistencia`, también si dos firmas simultáneas chocan con la llave única (formulario, huella) |
+| — | Las firmas repetidas se guardan como nuevos diligenciamientos mientras la asistencia siga activa. |
 | 400 | `La firma es requerida` |
 | 422 | `Tu perfil no tiene número de identificación registrado` |
 

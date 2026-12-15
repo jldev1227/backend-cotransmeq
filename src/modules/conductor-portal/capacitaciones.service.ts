@@ -184,6 +184,9 @@ const puntajeMaximo = (preguntas: { puntaje: number }[]) =>
   preguntas.reduce((suma, p) => suma + p.puntaje, 0)
 
 async function asegurarAcceso(persona: Persona, tipo: 'ASISTENCIA' | 'EVALUACION', id: string) {
+  // Un enlace de asistencia es diligenciable aunque su persona no esté en la
+  // audiencia HSEQ; la audiencia solo alimenta el seguimiento administrativo.
+  if (tipo === 'ASISTENCIA') return null
   try {
     return await validarDestinatario(tipo, id, { tipo: persona.tipo, id: persona.id })
   } catch (error) {
@@ -203,12 +206,11 @@ export async function listarCapacitaciones(persona: Persona) {
         OR: [
           { actividad_hseq: null },
           { actividad_hseq: { is: { seguimiento: false } } },
-          { actividad_hseq: { is: { seguimiento: true, destinatarios: { some: { persona_tipo: persona.tipo, persona_id: persona.id, estado: 'PENDIENTE' } } } } }
+          { actividad_hseq: { is: { seguimiento: true, destinatarios: { some: { persona_tipo: persona.tipo, persona_id: persona.id } } } } }
         ],
-        /// Todas las que se dictaron desde que entró (no solo las de hoy) y siguen abiertas: las
-        /// cerradas ya no reciben firmas. Sin fecha de ingreso conocida, solo las de estos días.
+        /// Asistencias activas desde su fecha de ingreso, aunque ya haya firmado:
+        /// puede agregar más diligenciamientos mientras la lista siga abierta.
         fecha: { gte: persona.fecha_ingreso ? inicioDelDia(persona.fecha_ingreso) : diaBogota(-1), lte: diaBogota(1) },
-        respuestas: { none: filtro }
       },
       orderBy: [{ fecha: 'desc' }, { hora_inicio: 'desc' }]
     }),
@@ -399,10 +401,6 @@ export async function firmarAsistencia(
   if (!formulario.activo) {
     throw new CapacitacionesError('Esta asistencia ya no está disponible', 403)
   }
-  if (await firmaDePersona(formulario.id, persona)) {
-    throw new CapacitacionesError('Ya firmaste esta asistencia', 409, 'YA_REGISTRADA')
-  }
-
   const firma = (body as { firma?: unknown } | null)?.firma
   if (typeof firma !== 'string' || !firma.startsWith('data:image/')) {
     throw new CapacitacionesError('La firma es requerida', 400)
@@ -412,27 +410,21 @@ export async function firmarAsistencia(
   }
 
   const datos = datosPersona(persona)
-  let respuesta
-  try {
-    respuesta = await prisma.respuestas_asistencia.create({
-      data: {
-        formulario_id: formulario.id,
-        nombre_completo: datos.nombre_completo.slice(0, 255),
-        numero_documento: datos.numero_documento.slice(0, 50),
-        cargo: datos.cargo.slice(0, 255),
-        numero_telefono: datos.telefono.slice(0, 20),
-        pertenece_comite: null,
-        firma,
-        ip_address: meta.ip.slice(0, 45),
-        user_agent: meta.userAgent,
-        device_fingerprint: persona.huella
-      }
-    })
-  } catch (err: any) {
-    // Dos envíos simultáneos: la llave única (formulario, huella) deja pasar solo uno
-    if (err?.code === 'P2002') throw new CapacitacionesError('Ya firmaste esta asistencia', 409, 'YA_REGISTRADA')
-    throw err
-  }
+  const respuesta = await prisma.respuestas_asistencia.create({
+    data: {
+      formulario_id: formulario.id,
+      nombre_completo: datos.nombre_completo.slice(0, 255),
+      numero_documento: datos.numero_documento.slice(0, 50),
+      cargo: datos.cargo.slice(0, 255),
+      numero_telefono: datos.telefono.slice(0, 20),
+      pertenece_comite: null,
+      firma,
+      ip_address: meta.ip.slice(0, 45),
+      user_agent: meta.userAgent,
+      // La huella queda como referencia histórica; no se usa para bloquear.
+      device_fingerprint: persona.huella
+    }
+  })
   await marcarDestinatarioCompletado('ASISTENCIA', formulario.id, { tipo: persona.tipo, id: persona.id })
 
   // Mismo evento que la firma desde la web pública

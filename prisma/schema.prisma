@@ -1981,12 +1981,12 @@ model respuestas_asistencia {
   firma              String
   ip_address         String                 @db.VarChar(45)
   user_agent         String
-  device_fingerprint String                 @db.VarChar(255)
+  device_fingerprint String?                @db.VarChar(255)
   created_at         DateTime               @default(now()) @db.Timestamptz(6)
   formulario         formularios_asistencia @relation(fields: [formulario_id], references: [id], onDelete: Cascade)
 
-  @@unique([formulario_id, device_fingerprint])
   @@index([formulario_id])
+  @@index([formulario_id, device_fingerprint])
   @@index([numero_documento])
   @@index([pertenece_comite])
   @@map("respuestas_asistencia")
