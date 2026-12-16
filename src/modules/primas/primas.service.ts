@@ -3,6 +3,20 @@ import { prisma } from "../../config/prisma";
 import { randomUUID } from "crypto";
 import { getS3ObjectAsBase64 } from "../../config/aws";
 
+function fechaPrisma(value: any): Date | null {
+  if (value === undefined || value === null || value === "") return null;
+  const soloFecha = String(value).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) throw new Error("La fecha del periodo debe usar el formato YYYY-MM-DD");
+  const fecha = new Date(`${soloFecha}T00:00:00.000Z`);
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== soloFecha) throw new Error("La fecha del periodo no es válida");
+  return fecha;
+}
+
+function validarRangoPeriodo(inicio: Date | null, fin: Date | null) {
+  if (Boolean(inicio) !== Boolean(fin)) throw new Error("Indica la fecha inicial y final del periodo");
+  if (inicio && fin && fin < inicio) throw new Error("La fecha final debe ser igual o posterior al inicio");
+}
+
 export const PrimasService = {
   // Obtener todas las primas con paginación y filtros
   async obtenerTodas(filters?: {
@@ -292,6 +306,9 @@ export const PrimasService = {
   async crear(data: any, userId: string) {
     const id = randomUUID();
     const now = new Date();
+    const fechaInicioPeriodo = fechaPrisma(data.fecha_inicio_periodo);
+    const fechaFinPeriodo = fechaPrisma(data.fecha_fin_periodo);
+    validarRangoPeriodo(fechaInicioPeriodo, fechaFinPeriodo);
 
     const prima = await prisma.primas.create({
       data: {
@@ -299,6 +316,8 @@ export const PrimasService = {
         conductor_id: data.conductor_id,
         mes: Number(data.mes),
         anio: Number(data.anio),
+        fecha_inicio_periodo: fechaInicioPeriodo,
+        fecha_fin_periodo: fechaFinPeriodo,
         prima: data.prima ?? 0,
         prima_pendiente:
           data.prima_pendiente !== undefined && data.prima_pendiente !== null
@@ -335,6 +354,16 @@ export const PrimasService = {
       updated_at: new Date(),
       actualizado_por_id: userId,
     };
+
+    const fechaInicioPeriodo = data.fecha_inicio_periodo !== undefined
+      ? fechaPrisma(data.fecha_inicio_periodo)
+      : primaExistente.fecha_inicio_periodo;
+    const fechaFinPeriodo = data.fecha_fin_periodo !== undefined
+      ? fechaPrisma(data.fecha_fin_periodo)
+      : primaExistente.fecha_fin_periodo;
+    validarRangoPeriodo(fechaInicioPeriodo, fechaFinPeriodo);
+    if (data.fecha_inicio_periodo !== undefined) updateData.fecha_inicio_periodo = fechaInicioPeriodo;
+    if (data.fecha_fin_periodo !== undefined) updateData.fecha_fin_periodo = fechaFinPeriodo;
 
     if (data.conductor_id !== undefined) updateData.conductor_id = data.conductor_id;
     if (data.mes !== undefined) updateData.mes = Number(data.mes);

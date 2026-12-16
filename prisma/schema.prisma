@@ -1124,6 +1124,8 @@ model primas {
   conductor_id                           String             @db.Uuid
   mes                                    Int
   anio                                   Int
+  fecha_inicio_periodo                   DateTime?          @db.Date
+  fecha_fin_periodo                      DateTime?          @db.Date
   prima                                  Decimal            @default(0) @db.Decimal(10, 2)
   prima_pendiente                        Decimal?           @db.Decimal(10, 2)
   tiempo_trabajado_dias                  Int? // días laborados en el periodo

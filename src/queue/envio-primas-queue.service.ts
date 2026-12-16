@@ -3,9 +3,9 @@ import { prisma } from '../config/prisma';
 import { EmailService, getEmailFrontendUrl } from '../services/email.service';
 import { tokenPortalVigente } from '../modules/conductor-portal/portal-token.service';
 import { PrimasEnviosService } from '../modules/primas/primas-envios.service';
+import { etiquetaPeriodoPrima } from '../modules/primas/prima-periodo';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const JOB_TTL_MS = 10 * 60 * 1000;
 type Emitter = (target: { userId?: string; room?: string }, event: string, data: unknown) => void;
 type Job = { id: string; userId: string; userName: string; status: 'queued'|'running'|'complete'|'error'; total: number; hechos: number; progress: number; result: unknown[]; error?: string; ids: string[]; createdAt: number; finishedAt?: number };
@@ -52,7 +52,7 @@ class EnvioPrimasQueueService {
         try {
           if (!prima || !c) throw new Error('La prima o el conductor ya no están disponibles.');
           if (!c.email) throw new Error('El conductor no tiene correo registrado.');
-          const periodo = `mes de ${MESES[prima.mes - 1] ?? prima.mes} ${prima.anio}`;
+          const periodo = etiquetaPeriodoPrima(prima);
           const token = await tokenPortalVigente({ id: c.id, numero_identificacion: c.numero_identificacion, nombre: c.nombre, apellido: c.apellido ?? '' });
           const link = `${getEmailFrontendUrl()}/public/portal?token=${encodeURIComponent(token)}&prima=${prima.id}&tab=primas`;
           const asunto = `💰 Tu Liquidación de Prima — ${periodo}`;
