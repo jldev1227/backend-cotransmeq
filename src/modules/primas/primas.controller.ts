@@ -129,6 +129,9 @@ export const PrimasController = {
       });
     } catch (error: any) {
       request.log.error("Error al crear prima:", error);
+      if (/fecha del periodo|fecha inicial y final|fecha final debe/i.test(error.message || "")) {
+        return reply.status(400).send({ success: false, message: error.message });
+      }
       return reply.status(500).send({
         success: false,
         message: "Error al crear la prima",
@@ -156,6 +159,10 @@ export const PrimasController = {
       });
     } catch (error: any) {
       request.log.error("Error al actualizar prima:", error);
+
+      if (/fecha del periodo|fecha inicial y final|fecha final debe/i.test(error.message || "")) {
+        return reply.status(400).send({ success: false, message: error.message });
+      }
 
       if (error.message === "Prima no encontrada") {
         return reply.status(404).send({

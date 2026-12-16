@@ -9,22 +9,7 @@ import { tokenPortalVigente } from "../conductor-portal/portal-token.service";
 import { envioPrimasQueueService } from "../../queue/envio-primas-queue.service";
 import { PrimasEnviosService } from "./primas-envios.service";
 import { enviarPushConductor } from "../conductor-portal/conductor-push.service";
-
-const MESES_NOMBRES = [
-  '',
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre'
-];
+import { etiquetaPeriodoPrima } from "./prima-periodo";
 
 export async function primasRoutes(app: FastifyInstance) {
   // Todas las rutas de primas requieren autenticación
@@ -97,9 +82,9 @@ export async function primasRoutes(app: FastifyInstance) {
     const resultados = [];
     for (const prima of primas) {
       const conductor = prima.conductores;
-      const periodo = `${MESES_NOMBRES[prima.mes] ?? prima.mes} ${prima.anio}`;
+      const periodo = etiquetaPeriodoPrima(prima);
       const titulo = "Tu prima está disponible para firma";
-      const cuerpo = `Consulta y firma el desprendible de prima de ${periodo}.`;
+      const cuerpo = `Consulta y firma el desprendible de prima correspondiente a ${periodo}.`;
       const datos = { type: "PRIMA_DISPONIBLE", route: `/primas/${prima.id}`, tab: "primas", prima_id: prima.id };
       const inbox = await prisma.conductor_notification.create({ data: { conductor_id: conductor.id, prima_id: prima.id, tipo: "PRIMA_DISPONIBLE", titulo, cuerpo, datos } });
       const push = await enviarPushConductor({ conductorId: conductor.id, notificacionId: inbox.id, titulo, cuerpo, datos, canal: "nomina" });
@@ -229,7 +214,7 @@ export async function primasRoutes(app: FastifyInstance) {
               portalToken
             )}&prima=${p.id}&tab=primas`;
 
-            const periodo = `mes de ${MESES_NOMBRES[p.mes] || p.mes} ${p.anio}`;
+            const periodo = etiquetaPeriodoPrima(p);
             const monto = new Intl.NumberFormat("es-CO", {
               style: "currency",
               currency: "COP",
