@@ -97,17 +97,6 @@ function esFechaISO(fecha?: string): fecha is string {
   return Number.isFinite(dia.getTime()) && dia.toISOString().slice(0, 10) === fecha;
 }
 
-/** Las fechas del filtro representan días locales de Colombia (UTC-5). */
-function inicioDiaBogota(fecha: string): Date {
-  return new Date(`${fecha}T00:00:00.000-05:00`);
-}
-
-function inicioDiaSiguienteBogota(fecha: string): Date {
-  const dia = new Date(`${fecha}T00:00:00.000Z`);
-  dia.setUTCDate(dia.getUTCDate() + 1);
-  return inicioDiaBogota(dia.toISOString().slice(0, 10));
-}
-
 export const EvaluacionesController = {
   async list(req: FastifyRequest<{ Querystring: {
       page?: string;
@@ -115,7 +104,7 @@ export const EvaluacionesController = {
       search?: string;
       desde?: string;
       hasta?: string;
-      sortBy?: 'titulo' | 'created_at';
+      sortBy?: 'titulo' | 'created_at' | 'fecha_realizacion';
       sortOrder?: 'asc' | 'desc';
     } }>, res: FastifyReply) {
     const page = Math.max(1, parseInt(req.query.page || '1'));
@@ -129,21 +118,21 @@ export const EvaluacionesController = {
      * tabla, y un nombre inventado reventaba la consulta. La ruta tampoco
      * tiene esquema que lo filtre, así que la comprobación va aquí.
      */
-    const CAMPOS_ORDENABLES = new Set(['titulo', 'created_at']);
+    const CAMPOS_ORDENABLES = new Set(['titulo', 'created_at', 'fecha_realizacion']);
     const sortBy =
       req.query.sortBy && CAMPOS_ORDENABLES.has(req.query.sortBy)
         ? req.query.sortBy
-        : 'created_at';
+        : 'fecha_realizacion';
     const sortOrder = req.query.sortOrder === 'asc' ? 'asc' : 'desc';
 
     const where: any = { deleted_at: null };
 
-    // Los límites son días inclusivos en la interfaz; `lt` al inicio del día
-    // siguiente incluye también los registros con precisión de microsegundos.
-    const rangoCreacion: { gte?: Date; lt?: Date } = {};
-    if (esFechaISO(req.query.desde)) rangoCreacion.gte = inicioDiaBogota(req.query.desde);
-    if (esFechaISO(req.query.hasta)) rangoCreacion.lt = inicioDiaSiguienteBogota(req.query.hasta);
-    if (rangoCreacion.gte || rangoCreacion.lt) where.created_at = rangoCreacion;
+    // La fecha de realización es DATE: se filtra por días, sin hora ni
+    // conversión de zona horaria en los extremos del rango.
+    const rangoRealizacion: { gte?: Date; lte?: Date } = {};
+    if (esFechaISO(req.query.desde)) rangoRealizacion.gte = new Date(`${req.query.desde}T00:00:00.000Z`);
+    if (esFechaISO(req.query.hasta)) rangoRealizacion.lte = new Date(`${req.query.hasta}T00:00:00.000Z`);
+    if (rangoRealizacion.gte || rangoRealizacion.lte) where.fecha_realizacion = rangoRealizacion;
 
     if (search) {
       where.OR = [
@@ -218,7 +207,9 @@ export const EvaluacionesController = {
       return res
         .status(400)
         .send({ success: false, errors: parsed.error.errors });
-    const { titulo, descripcion, requiere_firma, preguntas, audiencia } = parsed.data;
+    const { titulo, descripcion, fecha_realizacion, requiere_firma, preguntas, audiencia } = parsed.data;
+    if (fecha_realizacion && !esFechaISO(fecha_realizacion))
+      return res.status(400).send({ success: false, message: 'Fecha de realización inválida' });
     let configuraciones: (Prisma.InputJsonValue | typeof Prisma.JsonNull)[];
     try {
       configuraciones = preguntas.map((p) => configuracionDePregunta(p));
@@ -230,6 +221,7 @@ export const EvaluacionesController = {
         data: {
         titulo,
         descripcion,
+        fecha_realizacion: new Date(`${fecha_realizacion ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())}T00:00:00.000Z`),
         requiere_firma,
         ...(audiencia !== undefined ? { audiencia: audiencia as unknown as Prisma.InputJsonValue } : {}),
         preguntas: {
@@ -267,7 +259,9 @@ export const EvaluacionesController = {
         .status(400)
         .send({ success: false, errors: parsed.error.errors });
 
-    const { titulo, descripcion, requiere_firma, preguntas } = parsed.data;
+    const { titulo, descripcion, fecha_realizacion, requiere_firma, preguntas } = parsed.data;
+    if (fecha_realizacion && !esFechaISO(fecha_realizacion))
+      return res.status(400).send({ success: false, message: 'Fecha de realización inválida' });
 
     // Obtener preguntas actuales para comparar
     const preguntasActuales = await prisma.pregunta.findMany({
@@ -371,7 +365,10 @@ export const EvaluacionesController = {
         // 3. Actualizar la evaluación
         return tx.evaluacion.update({
           where: { id },
-          data: { titulo, descripcion, requiere_firma },
+          data: {
+            titulo, descripcion, requiere_firma,
+            ...(fecha_realizacion ? { fecha_realizacion: new Date(`${fecha_realizacion}T00:00:00.000Z`) } : {}),
+          },
           include: { preguntas: { include: { opciones: true } } },
         });
       },

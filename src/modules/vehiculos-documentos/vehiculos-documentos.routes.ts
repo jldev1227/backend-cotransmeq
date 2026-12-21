@@ -6,11 +6,11 @@ import { VehiculosDocumentosService } from './vehiculos-documentos.service'
 /**
  * Documentos de la hoja de vida del vehículo.
  *
- * Leer pide sesión (como el resto de `flota`); subir, corregir y borrar piden
+ * Leer requiere permiso de consulta de `flota`; subir, corregir y borrar piden
  * `flota` en `full`.
  */
 const MAX_BYTES = 25 * 1024 * 1024
-const TIPOS = /^(application\/pdf|image\/(png|jpe?g|webp))$/
+const PDF = 'application/pdf'
 
 function responderError(reply: FastifyReply, error: any) {
   const status = error?.statusCode ?? 500
@@ -29,12 +29,13 @@ export async function vehiculosDocumentosRoutes(app: FastifyInstance) {
     }
   })
   const escribir = { preHandler: requirePermission('flota', 'full') }
+  const leer = { preHandler: requirePermission('flota', 'read') }
 
-  app.get('/vehiculos/documentos/catalogo', async (_req, reply) =>
+  app.get('/vehiculos/documentos/catalogo', leer, async (_req, reply) =>
     reply.send({ success: true, data: VehiculosDocumentosService.catalogo() }),
   )
 
-  app.get('/vehiculos/:id/documentos', async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  app.get('/vehiculos/:id/documentos', leer, async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
     try {
       return reply.send({ success: true, data: await VehiculosDocumentosService.listar(request.params.id) })
     } catch (error) {
@@ -50,9 +51,12 @@ export async function vehiculosDocumentosRoutes(app: FastifyInstance) {
       let archivo: { buffer: Buffer; nombre: string; mimetype: string } | undefined
       for await (const parte of (request as any).parts()) {
         if (parte.type === 'file') {
-          if (!TIPOS.test(parte.mimetype)) return reply.status(400).send({ success: false, message: 'Solo PDF o imagen' })
+          if (parte.mimetype !== PDF || !parte.filename.toLowerCase().endsWith('.pdf'))
+            return reply.status(400).send({ success: false, message: 'Solo se admiten archivos PDF' })
           const buffer = await parte.toBuffer()
           if (buffer.length > MAX_BYTES) return reply.status(413).send({ success: false, message: 'El archivo supera 25 MB' })
+          if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-')
+            return reply.status(400).send({ success: false, message: 'El archivo no es un PDF válido' })
           archivo = { buffer, nombre: parte.filename, mimetype: parte.mimetype }
         } else {
           campos[parte.fieldname] = String(parte.value ?? '')
@@ -103,7 +107,7 @@ export async function vehiculosDocumentosRoutes(app: FastifyInstance) {
     }
   })
 
-  app.get('/vehiculos/:id/documentos/:docId/url', async (request: FastifyRequest<{ Params: { id: string; docId: string } }>, reply) => {
+  app.get('/vehiculos/:id/documentos/:docId/url', leer, async (request: FastifyRequest<{ Params: { id: string; docId: string } }>, reply) => {
     try {
       return reply.send({ success: true, data: { url: await VehiculosDocumentosService.url(request.params.id, request.params.docId) } })
     } catch (error) {

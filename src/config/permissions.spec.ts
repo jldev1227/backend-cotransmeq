@@ -3,6 +3,15 @@ import { AREAS, OMAR_OPERACIONES_ID, ROUTE_PERMISSIONS, checkAccess, getAccessib
 import { estadoDenegacionPermisos, nivelSuficiente } from '../middlewares/permissions.middleware'
 
 describe('permisos por área y lista blanca personal', () => {
+	it('limita la edición de Flota a Administración, Operaciones y HSEQ', () => {
+		for (const area of ['administracion', 'operaciones', 'hseq'] as const) {
+			expect(checkAccess(area, 'flota').level).toBe('full')
+		}
+		for (const area of ['contabilidad', 'facturacion', 'talento_humano', 'mantenimiento'] as const) {
+			expect(checkAccess(area, 'flota', { flota: 'full' }).level).toBe('read')
+		}
+	})
+
 	it('restringe recargos a administración, operaciones y talento humano', () => {
 		expect(checkAccess('administracion', 'recargos').level).toBe('full')
 		expect(checkAccess('operaciones', 'recargos').level).toBe('full')

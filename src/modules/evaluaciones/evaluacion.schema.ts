@@ -45,6 +45,7 @@ export const preguntaSchema = z.object({
 export const evaluacionSchema = z.object({
   titulo: z.string().min(1),
   descripcion: z.string().optional().nullable(),
+  fecha_realizacion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   requiere_firma: z.boolean().default(false),
   audiencia: audienciaSchema.optional(),
   preguntas: z.array(preguntaSchema),
