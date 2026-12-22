@@ -1254,8 +1254,8 @@ export const LiquidacionesTercerosOcasionalService = {
       where: { mes, anio, deleted_at: null },
       include: {
         items: {
-          where: { deleted_at: null },
-          select: { liquidacion_tercero_id: true, orden: true },
+          // La clave única incluye también las filas retiradas.
+          select: { id: true, liquidacion_tercero_id: true, orden: true, deleted_at: true },
         },
       },
     });
@@ -1269,7 +1269,7 @@ export const LiquidacionesTercerosOcasionalService = {
     }
 
     const yaPresentes = new Set(
-      cabecera.items.map((i) => i.liquidacion_tercero_id).filter(Boolean),
+      cabecera.items.filter((i) => !i.deleted_at).map((i) => i.liquidacion_tercero_id).filter(Boolean),
     );
     const repetidos = ids.filter((id) => yaPresentes.has(id));
     if (repetidos.length > 0) {
@@ -1320,11 +1320,26 @@ export const LiquidacionesTercerosOcasionalService = {
     const filas = (candidatos as any[]).map((lt) =>
       filaOcasionalDesdePivote(lt, cabecera.id, orden++),
     );
-
-    await prisma.liquidacion_tercero_ocasional_item.createMany({ data: filas });
-    await prisma.liquidacion_tercero_ocasional.update({
-      where: { id: cabecera.id },
-      data: { actualizado_por_id: params.user_id || cabecera.actualizado_por_id },
+    const retirados = new Map(
+      cabecera.items.filter((i) => i.deleted_at).map((i) => [i.liquidacion_tercero_id, i.id]),
+    );
+    await prisma.$transaction(async (tx) => {
+      for (const fila of filas) {
+        const idRetirado = retirados.get(fila.liquidacion_tercero_id);
+        if (idRetirado) {
+          const { id: _nuevoId, liquidacion_ocasional_id: _cabeceraId, liquidacion_tercero_id: _pivoteId, ...datos } = fila;
+          await tx.liquidacion_tercero_ocasional_item.update({
+            where: { id: idRetirado },
+            data: { ...datos, deleted_at: null },
+          });
+        } else {
+          await tx.liquidacion_tercero_ocasional_item.create({ data: fila });
+        }
+      }
+      await tx.liquidacion_tercero_ocasional.update({
+        where: { id: cabecera.id },
+        data: { actualizado_por_id: params.user_id || cabecera.actualizado_por_id },
+      });
     });
 
     const placas = [...new Set(filas.map((f) => f.placa))];
