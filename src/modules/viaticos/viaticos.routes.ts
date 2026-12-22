@@ -8,6 +8,7 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import { authMiddleware } from '../../middlewares/auth.middleware'
 import { requirePermission } from '../../middlewares/permissions.middleware'
+import { emitirInvalidacionViaticos } from '../../sockets'
 import { leerComprobante } from './viaticos-comprobante.service'
 import { ajustarSaldo, crearTerceroDePlaca, cerrarCorte, consolidadoFondo, editarMovimiento, estadoFondo, registrarRecarga, terceroDePlaca } from './viaticos-fondo.service'
 import { actualizarGastoEmpresa, crearGastoEmpresa, listarGastosEmpresa, resumenViaticos, retirarGastoEmpresa } from './viaticos-empresa.service'
@@ -67,7 +68,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/anticipos', puedeEscribir, async (request, reply) => {
     try {
-      return reply.status(201).send({ success: true, data: await crearAnticipo(usuarioId(request), request.body) })
+      const data = await crearAnticipo(usuarioId(request), request.body)
+      emitirInvalidacionViaticos('anticipo', 'created')
+      return reply.status(201).send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible registrar el anticipo')
     }
@@ -75,7 +78,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.put('/viaticos/anticipos/:id', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await actualizarAnticipo(usuarioId(request), request.params.id, request.body) })
+      const data = await actualizarAnticipo(usuarioId(request), request.params.id, request.body)
+      emitirInvalidacionViaticos('anticipo', 'updated')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible actualizar el anticipo')
     }
@@ -83,7 +88,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.delete('/viaticos/anticipos/:id', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await retirarAnticipo(usuarioId(request), request.params.id) })
+      const data = await retirarAnticipo(usuarioId(request), request.params.id)
+      emitirInvalidacionViaticos('anticipo', 'deleted')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible eliminar el anticipo')
     }
@@ -111,7 +118,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/gastos/:id/anular', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await anularGasto(usuarioId(request), request.params.id, request.body) })
+      const data = await anularGasto(usuarioId(request), request.params.id, request.body)
+      emitirInvalidacionViaticos('gasto', 'annulled')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible anular el gasto')
     }
@@ -162,7 +171,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/fondo/recargas', puedeEscribir, async (request, reply) => {
     try {
-      return reply.status(201).send({ success: true, data: await registrarRecarga(usuarioId(request), request.body) })
+      const data = await registrarRecarga(usuarioId(request), request.body)
+      emitirInvalidacionViaticos('fondo', 'created')
+      return reply.status(201).send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible registrar el saldo')
     }
@@ -170,7 +181,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/fondo/ajustes', puedeEscribir, async (request, reply) => {
     try {
-      return reply.status(201).send({ success: true, data: await ajustarSaldo(usuarioId(request), request.body) })
+      const data = await ajustarSaldo(usuarioId(request), request.body)
+      emitirInvalidacionViaticos('fondo', 'created')
+      return reply.status(201).send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible corregir el saldo')
     }
@@ -178,7 +191,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/fondo/cierres', puedeEscribir, async (request, reply) => {
     try {
-      return reply.status(201).send({ success: true, data: await cerrarCorte(usuarioId(request), request.body ?? {}) })
+      const data = await cerrarCorte(usuarioId(request), request.body ?? {})
+      emitirInvalidacionViaticos('corte', 'created')
+      return reply.status(201).send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible cerrar el corte')
     }
@@ -186,7 +201,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.patch('/viaticos/fondo/movimientos/:id', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await editarMovimiento(usuarioId(request), request.params.id, request.body) })
+      const data = await editarMovimiento(usuarioId(request), request.params.id, request.body)
+      emitirInvalidacionViaticos('fondo', 'updated')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible editar el movimiento')
     }
@@ -230,7 +247,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.post('/viaticos/gastos-empresa', puedeEscribir, async (request, reply) => {
     try {
-      return reply.status(201).send({ success: true, data: await crearGastoEmpresa(usuarioId(request), request.body) })
+      const data = await crearGastoEmpresa(usuarioId(request), request.body)
+      emitirInvalidacionViaticos('gasto_empresa', 'created')
+      return reply.status(201).send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible registrar el gasto')
     }
@@ -238,7 +257,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.put('/viaticos/gastos-empresa/:id', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await actualizarGastoEmpresa(usuarioId(request), request.params.id, request.body) })
+      const data = await actualizarGastoEmpresa(usuarioId(request), request.params.id, request.body)
+      emitirInvalidacionViaticos('gasto_empresa', 'updated')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible actualizar el gasto')
     }
@@ -246,7 +267,9 @@ export async function viaticosRoutes(app: FastifyInstance) {
 
   app.delete('/viaticos/gastos-empresa/:id', puedeEscribir, async (request: ConId, reply) => {
     try {
-      return reply.send({ success: true, data: await retirarGastoEmpresa(usuarioId(request), request.params.id) })
+      const data = await retirarGastoEmpresa(usuarioId(request), request.params.id)
+      emitirInvalidacionViaticos('gasto_empresa', 'deleted')
+      return reply.send({ success: true, data })
     } catch (err) {
       return responderError(request, reply, err, 'No fue posible eliminar el gasto')
     }

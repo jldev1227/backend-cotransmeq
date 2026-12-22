@@ -299,6 +299,15 @@ export function emitToUser(userId: string, event: string, data: any) {
   }
 }
 
+/** Invalida los consolidados de viáticos conectados sin difundir datos contables. */
+export function emitirInvalidacionViaticos(recurso: string, accion: 'created' | 'updated' | 'deleted' | 'annulled') {
+  io?.emit('viaticos:consolidado:invalidado', {
+    recurso,
+    accion,
+    ts: new Date().toISOString(),
+  })
+}
+
 /**
  * Metadatos que viajan con cada evento de dominio, bajo la clave `_evento`.
  *
