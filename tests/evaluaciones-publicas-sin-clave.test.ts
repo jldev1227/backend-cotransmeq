@@ -252,16 +252,15 @@ describe('POST /api/evaluaciones/:id/responder', () => {
     expect(conFirma.statusCode).toBe(200)
   })
 
-  it('con huella, el duplicado se busca por huella', async () => {
+  it('con huella previa permite registrar otra respuesta', async () => {
     db.resultado.findFirst.mockResolvedValue({ id: 'previo' })
     const res = await app.inject({ method: 'POST', url: `/api/evaluaciones/${ID}/responder`, payload: cuerpo(), headers: otraIp() })
-    expect(res.statusCode).toBe(409)
-    expect(res.json().code).toBe('YA_RESPONDIO')
-    expect(db.resultado.findFirst.mock.calls[0][0].where).toEqual({ evaluacionId: ID, device_fingerprint: 'huella-1' })
-    expect(db.resultado.create).not.toHaveBeenCalled()
+    expect(res.statusCode).toBe(200)
+    expect(db.resultado.findFirst).not.toHaveBeenCalled()
+    expect(db.resultado.create).toHaveBeenCalledOnce()
   })
 
-  it('sin huella, el duplicado se busca por documento (recortado) en la misma evaluación', async () => {
+  it('sin huella permite otra respuesta del mismo documento', async () => {
     db.resultado.findFirst.mockResolvedValue({ id: 'previo' })
     const res = await app.inject({
       method: 'POST',
@@ -269,8 +268,9 @@ describe('POST /api/evaluaciones/:id/responder', () => {
       payload: cuerpo({ device_fingerprint: undefined, numero_documento: ' 2002 ' }),
       headers: otraIp()
     })
-    expect(res.statusCode).toBe(409)
-    expect(db.resultado.findFirst.mock.calls[0][0].where).toEqual({ evaluacionId: ID, numero_documento: '2002' })
+    expect(res.statusCode).toBe(200)
+    expect(db.resultado.findFirst).not.toHaveBeenCalled()
+    expect(db.resultado.create).toHaveBeenCalledOnce()
   })
 
   it('sin huella y sin respuesta previa, registra', async () => {
@@ -284,7 +284,7 @@ describe('POST /api/evaluaciones/:id/responder', () => {
     expect(db.resultado.create).toHaveBeenCalledOnce()
   })
 
-  it('limita los envíos de un mismo documento en la misma evaluación', async () => {
+  it('permite varios envíos, conservando el límite de frecuencia por IP', async () => {
     const headers = otraIp()
     db.resultado.findFirst.mockResolvedValue({ id: 'previo' })
     const codigos: number[] = []
@@ -297,13 +297,13 @@ describe('POST /api/evaluaciones/:id/responder', () => {
       })
       codigos.push(res.statusCode)
     }
-    expect(codigos.slice(0, 5)).toEqual([409, 409, 409, 409, 409])
+    expect(codigos.slice(0, 5)).toEqual([200, 200, 200, 200, 200])
     expect(codigos[5]).toBe(429)
   })
 })
 
 describe('GET /api/evaluaciones/:id/verificar', () => {
-  it('si ya respondió, devuelve solo el resultado y no pide a la base datos personales', async () => {
+  it('no bloquea ni revela respuestas previas del dispositivo', async () => {
     db.resultado.findFirst.mockResolvedValue({
       nombre_completo: 'Ana Pérez',
       puntaje_total: 5,
@@ -316,21 +316,8 @@ describe('GET /api/evaluaciones/:id/verificar', () => {
     })
     const res = await app.inject({ method: 'GET', url: `/api/evaluaciones/${ID}/verificar?device_fingerprint=huella-1`, headers: otraIp() })
     expect(res.statusCode).toBe(200)
-    expect(res.json().data).toEqual({
-      respondido: true,
-      nombre: 'Ana Pérez',
-      fecha: ahora.toISOString(),
-      puntaje_total: 5,
-      puntaje_maximo: 5,
-      porcentaje: 100,
-      aprobado: true,
-      aciertos: 3,
-      total_preguntas: 3
-    })
-    const consulta = db.resultado.findFirst.mock.calls[0][0]
-    expect(consulta.where).toEqual({ evaluacionId: ID, device_fingerprint: 'huella-1' })
-    expect(consulta.include).toBeUndefined()
-    expect(Object.keys(consulta.select).sort()).toEqual(['created_at', 'nombre_completo', 'puntaje_total', 'respuestas'])
+    expect(res.json().data).toBeNull()
+    expect(db.resultado.findFirst).not.toHaveBeenCalled()
   })
 
   it('si no respondió, data es null', async () => {
