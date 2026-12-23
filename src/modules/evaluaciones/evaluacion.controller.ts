@@ -427,29 +427,8 @@ export const EvaluacionesController = {
         .status(404)
         .send({ success: false, message: "Evaluación no encontrada" });
 
-    /// Una respuesta por dispositivo y, si el cliente no manda huella, una por
-    /// documento dentro de la misma evaluación: antes, sin huella no había
-    /// ningún control. La huella la genera el propio cliente, así que esto
-    /// frena el doble envío, no a quien se lo proponga; lo que protege la
-    /// clave es que la respuesta ya no la trae.
-    const duplicado = await prisma.resultado.findFirst({
-      where: {
-        evaluacionId: evaluacion.id,
-        ...(data.device_fingerprint
-          ? { device_fingerprint: data.device_fingerprint }
-          : { numero_documento: data.numero_documento }),
-      },
-      select: { id: true },
-    });
-    if (duplicado) {
-      return res.status(409).send({
-        success: false,
-        code: "YA_RESPONDIO",
-        message: data.device_fingerprint
-          ? "Este dispositivo ya ha enviado una respuesta para esta evaluación"
-          : "Ya hay una respuesta con este documento para esta evaluación",
-      });
-    }
+    // El enlace público admite varios diligenciamientos desde el mismo
+    // dispositivo o documento. La huella queda solo como dato de auditoría.
 
     /// `requiere_firma` solo lo hacía cumplir la página: por la API se podía
     /// omitir. Igual que en el portal del conductor, una imagen en data URI.
@@ -688,12 +667,8 @@ export const EvaluacionesController = {
     return res.send({ success: true, data: resultado });
   },
 
-  /**
-   * ¿Este dispositivo ya respondió? Lo pide la página pública al abrir el
-   * enlace. Sin sesión: responde solo `resultadoPublico` (nombre, fecha y
-   * resultado). Hasta oct-2026 devolvía el resultado completo —documento,
-   * correo, teléfono, firma, IP— con la evaluación y su clave.
-   */
+  /** Compatibilidad con clientes antiguos. La huella ya no bloquea envíos ni
+   * permite consultar el resultado previo de otra persona en ese dispositivo. */
   async verificarDispositivo(
     req: FastifyRequest<{
       Params: { id: string };
@@ -721,20 +696,9 @@ export const EvaluacionesController = {
         .status(404)
         .send({ success: false, message: "Evaluación no encontrada" });
 
-    const resultado = await prisma.resultado.findFirst({
-      where: { evaluacionId: id, device_fingerprint },
-      select: {
-        nombre_completo: true,
-        puntaje_total: true,
-        created_at: true,
-        respuestas: { select: { preguntaId: true, puntaje: true } },
-      },
-      orderBy: { created_at: "desc" },
-    });
-
     return res.send({
       success: true,
-      data: resultado ? resultadoPublico(evaluacion.preguntas, resultado) : null,
+      data: null,
     });
   },
 
