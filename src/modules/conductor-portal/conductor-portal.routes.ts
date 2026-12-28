@@ -532,8 +532,8 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
      * Los TRES datos con los que el canvas de nómina arma el desprendible.
      *
      * Mismas funciones que usa el canvas, no consultas propias del portal:
-     *   · liquidación → la de `GET /liquidaciones/:id` (con firmas en base64 y
-     *     el respaldo de la firma de prima),
+     *   · liquidación → la de `GET /liquidaciones/:id` (con las firmas propias
+     *     del desprendible en base64),
      *   · recargos    → la HOJA DEL CANVAS, no las planillas. Leer las
      *     planillas es lo que hacía que el comprobante contradijera a lo
      *     pagado,
@@ -907,9 +907,9 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
           )
         }
 
-        // Obtener firma si existe (con fallback a firma de prima del mismo mes/año)
+        // Obtener únicamente la firma propia de este desprendible
         let firmaPresigned = ''
-        let firmaOrigen: 'desprendible' | 'prima' | null = null
+        let firmaOrigen: 'desprendible' | null = null
         let firmaFecha: Date | null = null
         try {
           const firma = await prisma.firmas_desprendibles.findFirst({
@@ -924,53 +924,6 @@ export async function conductorPortalRoutes(app: FastifyInstance) {
             firmaFecha = firma.fecha_firma
           }
         } catch {}
-
-        // Fallback: firma de prima del mismo mes/año (±1 mes del periodo_end)
-        if (!firmaPresigned && liquidacion?.periodo_end) {
-          try {
-            const fechaFin = new Date(
-              liquidacion.periodo_end + (liquidacion.periodo_end.length === 10 ? 'T00:00:00' : '')
-            )
-            if (!isNaN(fechaFin.getTime())) {
-              const candidatos: Array<{ anio: number; mes: number }> = []
-              for (let offset = -1; offset <= 1; offset++) {
-                const d = new Date(fechaFin.getFullYear(), fechaFin.getMonth() + offset, 1)
-                candidatos.push({ anio: d.getFullYear(), mes: d.getMonth() + 1 })
-              }
-              const firmasPrimas = await prisma.firmas_primas.findMany({
-                where: {
-                  conductor_id: conductor.id,
-                  firma_url: { not: '' },
-                  NOT: { firma_url: 'pending' }
-                },
-                orderBy: { fecha_firma: 'desc' }
-              })
-              // Traer primas por separado (evita dependencia de la relación en cliente Prisma)
-              const primaIds = Array.from(new Set(firmasPrimas.map((f) => f.prima_id)))
-              const primasRelacionadas = primaIds.length
-                ? await prisma.primas.findMany({
-                    where: { id: { in: primaIds } },
-                    select: { id: true, anio: true, mes: true }
-                  })
-                : []
-              const primaMap = new Map(primasRelacionadas.map((p) => [p.id, p]))
-              for (const fp of firmasPrimas) {
-                const primaRel = primaMap.get(fp.prima_id)
-                if (!primaRel) continue
-                const match = candidatos.some(
-                  (c) => c.anio === primaRel.anio && c.mes === primaRel.mes
-                )
-                if (!match) continue
-                try {
-                  firmaPresigned = await getS3SignedUrl(fp.firma_s3_key, 3600)
-                  firmaOrigen = 'prima'
-                  firmaFecha = fp.fecha_firma
-                  break
-                } catch {}
-              }
-            }
-          } catch {}
-        }
 
         return reply.send({
           success: true,
