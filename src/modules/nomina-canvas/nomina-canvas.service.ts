@@ -2256,11 +2256,12 @@ export class NominaCanvasService {
      * «CONCEPTO ADICIONAL», así que el importe se veía y su motivo no. Se
      * acepta `nombre` de respaldo por si alguna fila vieja lo trae.
      */
-    let conceptosAdicionales: { nombre: string; valor: number }[] = [];
+    let conceptosAdicionales: { nombre: string; valor: number; suma_base_prestacional: boolean }[] = [];
     if (Array.isArray(l?.conceptos_adicionales)) {
       conceptosAdicionales = (l.conceptos_adicionales as any[]).map((c) => ({
         nombre: String(c?.observaciones ?? c?.nombre ?? 'CONCEPTO ADICIONAL').trim() || 'CONCEPTO ADICIONAL',
         valor: dec(c?.valor),
+        suma_base_prestacional: c?.suma_base_prestacional === true,
       }));
     }
 
@@ -2512,6 +2513,7 @@ export class NominaCanvasService {
         cantidad: 1,
         valor: c.valor,
         editable: true,
+        suma_base_prestacional: c.suma_base_prestacional,
       })),
       /**
        * NIVELACIÓN DE SALARIO: SIEMPRE QUE HAYA LIQUIDACIÓN, aunque valga cero.

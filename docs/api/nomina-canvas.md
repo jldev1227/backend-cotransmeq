@@ -170,6 +170,16 @@ agrega una tabla ni columnas nuevas.
 el significado «todos los días» y `0` significa que ningún día de la nivelación
 entra en la base prestacional.
 
+Cada entrada de `liquidaciones.conceptos_adicionales` admite
+`suma_base_prestacional: boolean`. Si falta, se interpreta como `false`.
+El canvas devuelve esa marca en el devengo adicional y permite cambiarla con
+`adicional_base|<nombre>` (valor booleano). Al crear un concepto marcado, el
+campo `adicional|<nombre>` admite un JSON con `valor` y
+`suma_base_prestacional`; en Transmeralda también lo admiten las variantes de
+creación con placa o reparto. El importe siempre suma al devengado; solo el
+importe marcado entra en el IBC y en el cálculo ordinario de salud y pensión.
+El dato se guarda en el JSON existente, sin migración de esquema.
+
 **Errores:** 400 (rango, año, mes o corte); 500 `{ "error": "No se pudo construir el periodo de nómina." }`.
 
 ### `GET /api/nomina/canvas/resumen`

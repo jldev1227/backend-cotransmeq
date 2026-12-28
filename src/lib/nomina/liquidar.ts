@@ -116,7 +116,7 @@ export interface EntradaLiquidacion {
   detallesVehiculos: DetalleVehiculo[];
   previewRecargosGrupos: GrupoRecargoPreview[];
   anticipos: { valor: number }[];
-  conceptosAdicionales: { valor: number }[];
+  conceptosAdicionales: { valor: number; suma_base_prestacional?: boolean }[];
 
   /** Vacaciones tecleadas a mano. Si es > 0, manda sobre el cálculo por fechas. */
   valorVacaciones: number;
@@ -448,7 +448,7 @@ export function liquidarNomina(
   // ── Base prestacional (IBC) ───────────────────────────────────────────
   // Entran: salario devengado, incapacidad completa, vacaciones, la fracción
   // del ajuste Villanueva y los recargos de PAREX/Geopark cuando cotizan.
-  // Auxilio, bonificaciones y conceptos adicionales no entran al IBC.
+  // Los conceptos adicionales solo entran si se marcaron expresamente.
   const ajusteParaBase =
     entrada.diasAjusteDeducciones !== null && entrada.diasAjusteDeducciones !== undefined
       ? (ajusteSalarialCompleto / 30) * num(entrada.diasAjusteDeducciones)
@@ -456,6 +456,10 @@ export function liquidarNomina(
 
   const totalAjustesAdicionales = (entrada.conceptosAdicionales || []).reduce(
     (s, c) => s + num(c.valor),
+    0,
+  );
+  const adicionalesParaBase = (entrada.conceptosAdicionales || []).reduce(
+    (s, c) => s + (c.suma_base_prestacional === true ? num(c.valor) : 0),
     0,
   );
 
@@ -474,6 +478,7 @@ export function liquidarNomina(
     /// La licencia COTIZA: es salario para todos los efectos.
     totalLicencia +
     ajusteParaBase +
+    adicionalesParaBase +
     recargosAjusteParaBase +
     recargosGeoparkParaBase;
 

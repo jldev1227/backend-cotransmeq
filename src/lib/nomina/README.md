@@ -60,7 +60,9 @@ lo reporta pero no lo aprueba ni lo suspende.
 El `BONO ADICIONAL - NO SALARIAL` **no cotiza**, en línea con su nombre y con
 lo que hacen las hojas: en los archivos que lo llevan, la base declarada es
 solo el salario devengado. `liquidar.ts` ya se comporta así — los bonos y los
-conceptos adicionales suman al bruto y se quedan fuera del IBC.
+conceptos adicionales suman al bruto y quedan fuera del IBC por defecto.
+El operador puede incluir un concepto concreto en la base prestacional con
+`suma_base_prestacional: true` desde el canvas.
 
 ### Neto pactado: una celda sin etiqueta en 3 hojas
 
@@ -97,7 +99,7 @@ cuadra hacia atrás.
 En el canvas es un concepto con nombre —`AJUSTE A NETO PACTADO`— que aparece
 como línea del desprendible y se puede auditar. No hace falta tocar
 `liquidar.ts`: encaja tal cual en `conceptosAdicionales`, que ya suma al bruto
-y no entra al IBC, que es justo el tratamiento que le dan los Excel.
+y no entra al IBC por defecto, que es justo el tratamiento que le dan los Excel.
 
 El script lo reconoce y lo lista aparte en vez de darlo por fallo: cuando el
 `Total Devengado` de una hoja supera la suma de sus propios conceptos, la

@@ -372,6 +372,8 @@ export interface ConceptoDesprendible {
   valor: number;
   /** `false` en los conceptos derivados que el usuario no debe teclear. */
   editable: boolean;
+  /** Solo los adicionales marcados expresamente entran en la base prestacional. */
+  suma_base_prestacional?: boolean;
   /**
    * Importe MENSUAL que este concepto prorratea entre 30.
    *

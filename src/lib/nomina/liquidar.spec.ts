@@ -503,6 +503,18 @@ describe('bonos, pernotes y conceptos adicionales', () => {
     expect(r.baseCalculoSalud).toBe(1750905);
     expect(r.sueldoBruto).toBeCloseTo(1750905 + 249095 + 25000 + 40000, 6);
   });
+
+  it('solo el concepto adicional marcado suma a la base prestacional', () => {
+    const sinMarca = liquidarNomina(entrada({
+      conceptosAdicionales: [{ valor: 40000 }, { valor: 10000, suma_base_prestacional: false }],
+    }), PARAMS);
+    const marcado = liquidarNomina(entrada({
+      conceptosAdicionales: [{ valor: 40000, suma_base_prestacional: true }, { valor: 10000 }],
+    }), PARAMS);
+    expect(marcado.baseCalculoSalud - sinMarca.baseCalculoSalud).toBeCloseTo(40000, 6);
+    expect(marcado.baseCalculoPension - sinMarca.baseCalculoPension).toBeCloseTo(40000, 6);
+    expect(marcado.sueldoBruto).toBeCloseTo(sinMarca.sueldoBruto, 6);
+  });
 });
 
 describe('incapacidad', () => {

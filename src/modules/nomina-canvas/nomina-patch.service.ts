@@ -176,15 +176,18 @@ function parsearCampoDia(
  * campo al editar la celda, mientras que en la base está tal cual se tecleó.
  */
 const PREFIJO_ADICIONAL = 'adicional|';
+const PREFIJO_ADICIONAL_BASE = 'adicional_base|';
 
 const normalizarNombre = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 
-function parsearCampoAdicional(campo: string): { nombre: string } | null {
-  if (!campo.startsWith(PREFIJO_ADICIONAL)) return null;
+function parsearCampoAdicional(campo: string): { nombre: string; modo: 'valor' | 'base' } | null {
+  const prefijo = campo.startsWith(PREFIJO_ADICIONAL_BASE)
+    ? PREFIJO_ADICIONAL_BASE : campo.startsWith(PREFIJO_ADICIONAL) ? PREFIJO_ADICIONAL : null;
+  if (!prefijo) return null;
   // El nombre es libre y puede traer `|`, así que se toma TODO el resto.
-  const nombre = campo.slice(PREFIJO_ADICIONAL.length).trim();
+  const nombre = campo.slice(prefijo.length).trim();
   if (!nombre) return null;
-  return { nombre };
+  return { nombre, modo: prefijo === PREFIJO_ADICIONAL_BASE ? 'base' : 'valor' };
 }
 
 export class PatchNominaError extends Error {
@@ -347,6 +350,7 @@ export const NominaPatchService = {
       return this.aplicarAdicional({
         liquidacionId,
         nombre: campoAdicional.nombre,
+        modo: campoAdicional.modo,
         valor: params.valor,
         baseVersion,
         actorId,
@@ -609,6 +613,7 @@ export const NominaPatchService = {
   async aplicarAdicional(params: {
     liquidacionId: string;
     nombre: string;
+    modo?: 'valor' | 'base';
     valor: unknown;
     baseVersion?: number | null;
     actorId?: string | null;
@@ -619,10 +624,22 @@ export const NominaPatchService = {
       throw new PatchNominaError('El nombre del concepto es demasiado largo.', 'VALOR_INVALIDO');
     }
 
-    const borrar = params.valor === null;
+    const modo = params.modo ?? 'valor';
+    const cambiarBase = modo === 'base';
+    if (cambiarBase && typeof params.valor !== 'boolean') {
+      throw new PatchNominaError('La marca de base prestacional debe ser sí o no.', 'VALOR_INVALIDO');
+    }
+    let alta: { valor?: unknown; suma_base_prestacional?: unknown } | null = null;
+    if (!cambiarBase && typeof params.valor === 'string' && params.valor.trim().startsWith('{')) {
+      try { alta = JSON.parse(params.valor); } catch { /* Se rechaza abajo como importe inválido. */ }
+      if (!alta || typeof alta !== 'object' || typeof alta.suma_base_prestacional !== 'boolean') {
+        throw new PatchNominaError('El concepto adicional no tiene un formato válido.', 'VALOR_INVALIDO');
+      }
+    }
+    const borrar = modo === 'valor' && params.valor === null;
     let valor = 0;
-    if (!borrar) {
-      const crudo = params.valor;
+    if (!borrar && !cambiarBase) {
+      const crudo = alta ? alta.valor : params.valor;
       const vacia = crudo === undefined || String(crudo).trim() === '';
       const n = vacia ? 0 : Number(crudo);
       if (!Number.isFinite(n)) {
@@ -654,6 +671,9 @@ export const NominaPatchService = {
     const i = lista.findIndex(
       (c) => normalizarNombre(c?.observaciones ?? c?.nombre) === objetivo,
     );
+    if (cambiarBase && i < 0) {
+      throw new PatchNominaError(`No hay ningún concepto «${nombre}» en esta liquidación.`, 'NO_ENCONTRADO');
+    }
 
     let siguiente: any[];
     if (borrar) {
@@ -665,9 +685,14 @@ export const NominaPatchService = {
       }
       siguiente = lista.filter((_, j) => j !== i);
     } else if (i >= 0) {
-      siguiente = lista.map((c, j) => (j === i ? { ...c, valor } : c));
+      siguiente = lista.map((c, j) => (j === i ? {
+        ...c,
+        ...(cambiarBase ? { suma_base_prestacional: params.valor }
+          : { valor, ...(alta ? { suma_base_prestacional: alta.suma_base_prestacional } : {}) }),
+      } : c));
     } else {
-      siguiente = [...lista, { valor, observaciones: nombre }];
+      siguiente = [...lista, { valor, observaciones: nombre,
+        suma_base_prestacional: alta?.suma_base_prestacional === true }];
     }
 
     const gano = await prisma.liquidaciones.updateMany({
@@ -1009,9 +1034,12 @@ export const NominaPatchService = {
       return { values, value: dec(b.value) };
     });
 
-    let conceptosAdicionales: { valor: number }[] = [];
+    let conceptosAdicionales: { valor: number; suma_base_prestacional: boolean }[] = [];
     if (Array.isArray(l.conceptos_adicionales)) {
-      conceptosAdicionales = (l.conceptos_adicionales as any[]).map((c) => ({ valor: dec(c?.valor) }));
+      conceptosAdicionales = (l.conceptos_adicionales as any[]).map((c) => ({
+        valor: dec(c?.valor),
+        suma_base_prestacional: c?.suma_base_prestacional === true,
+      }));
     }
 
     /**
