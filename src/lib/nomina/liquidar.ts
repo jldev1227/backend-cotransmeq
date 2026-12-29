@@ -117,6 +117,7 @@ export interface EntradaLiquidacion {
   previewRecargosGrupos: GrupoRecargoPreview[];
   anticipos: { valor: number }[];
   conceptosAdicionales: { valor: number; suma_base_prestacional?: boolean }[];
+  deduccionesAdicionales?: { valor: number }[];
 
   /** Vacaciones tecleadas a mano. Si es > 0, manda sobre el cálculo por fechas. */
   valorVacaciones: number;
@@ -195,6 +196,7 @@ export interface ResultadoLiquidacion {
   pension: number;
   totalAnticipos: number;
   totalAjustesAdicionales: number;
+  totalDeduccionesAdicionales: number;
   totalDeducciones: number;
   sueldoTotal: number;
 }
@@ -223,6 +225,7 @@ export const RESULTADO_VACIO: ResultadoLiquidacion = {
   pension: 0,
   totalAnticipos: 0,
   totalAjustesAdicionales: 0,
+  totalDeduccionesAdicionales: 0,
   totalDeducciones: 0,
   sueldoTotal: 0,
 };
@@ -496,7 +499,10 @@ export function liquidarNomina(
     : baseCalculoPension * (num(parametros.porcentajePension) / 100);
 
   const totalAnticipos = (entrada.anticipos || []).reduce((s, a) => s + num(a.valor), 0);
-  const totalDeducciones = salud + pension + totalAnticipos;
+  const totalDeduccionesAdicionales = (entrada.deduccionesAdicionales || []).reduce(
+    (s, d) => s + num(d.valor), 0,
+  );
+  const totalDeducciones = salud + pension + totalAnticipos + totalDeduccionesAdicionales;
 
   // ── Bruto y neto ──────────────────────────────────────────────────────
   //
@@ -553,6 +559,7 @@ export function liquidarNomina(
     pension,
     totalAnticipos,
     totalAjustesAdicionales,
+    totalDeduccionesAdicionales,
     totalDeducciones,
     sueldoTotal,
   };
@@ -565,8 +572,8 @@ export function liquidarNomina(
  */
 export function derivadosLiquidacion(r: ResultadoLiquidacion) {
   return {
-    total_devengado: r.sueldoTotal + r.salud + r.pension + r.totalAnticipos,
-    total_deducido: r.salud + r.pension + r.totalAnticipos,
+    total_devengado: r.sueldoTotal + r.totalDeducciones,
+    total_deducido: r.totalDeducciones,
     neto_pagado: r.sueldoTotal,
   };
 }

@@ -14,6 +14,12 @@ import {
   type LineaDesprendible,
 } from "../nomina-canvas/desprendible.render";
 
+function sumarDeduccionesAdicionales(value: unknown): number {
+  return Array.isArray(value)
+    ? value.reduce((s, d) => s + (Number(d?.valor) || 0), 0)
+    : 0;
+}
+
 /**
  * `21 JUL 2026 — 20 AGO 2026` a partir de las dos fechas de la liquidación.
  *
@@ -330,14 +336,16 @@ export const LiquidacionesService = {
         disponibilidad_parex: Number((liq as any).disponibilidad_parex ?? 0),
         disponibilidad_geopark: Number((liq as any).disponibilidad_geopark ?? 0),
         conceptos_adicionales: liq.conceptos_adicionales ?? [],
+        deducciones_adicionales: liq.deducciones_adicionales ?? [],
         // total_devengado = neto + deducciones (sueldo_total ya es sueldoBruto - deducciones)
         total_devengado:
           Number(liq.sueldo_total) +
           Number(liq.salud) +
           Number(liq.pension) +
-          Number(liq.total_anticipos),
+          Number(liq.total_anticipos) + sumarDeduccionesAdicionales(liq.deducciones_adicionales),
         total_deducido:
-          Number(liq.salud) + Number(liq.pension) + Number(liq.total_anticipos),
+          Number(liq.salud) + Number(liq.pension) + Number(liq.total_anticipos)
+          + sumarDeduccionesAdicionales(liq.deducciones_adicionales),
         neto_pagado: Number(liq.sueldo_total),
         firmas_desprendibles: liq.firmas_desprendibles || [],
       };
@@ -513,16 +521,17 @@ export const LiquidacionesService = {
       disponibilidad_parex: Number((liquidacion as any).disponibilidad_parex ?? 0),
       disponibilidad_geopark: Number((liquidacion as any).disponibilidad_geopark ?? 0),
       conceptos_adicionales: liquidacion.conceptos_adicionales ?? [],
+      deducciones_adicionales: liquidacion.deducciones_adicionales ?? [],
       // total_devengado = neto + deducciones (sueldo_total ya es sueldoBruto - deducciones)
       total_devengado:
         Number(liquidacion.sueldo_total) +
         Number(liquidacion.salud) +
         Number(liquidacion.pension) +
-        Number(liquidacion.total_anticipos),
+        Number(liquidacion.total_anticipos) + sumarDeduccionesAdicionales(liquidacion.deducciones_adicionales),
       total_deducido:
         Number(liquidacion.salud) +
         Number(liquidacion.pension) +
-        Number(liquidacion.total_anticipos),
+        Number(liquidacion.total_anticipos) + sumarDeduccionesAdicionales(liquidacion.deducciones_adicionales),
       neto_pagado: Number(liquidacion.sueldo_total),
     };
   },
@@ -2478,6 +2487,15 @@ export const LiquidacionesService = {
     const totalAnticipos = l.anticipos.reduce((s, a) => s + n(a.valor), 0);
     if (totalAnticipos > 0) {
       deducciones.push({ concepto: "ANTICIPOS", cantidad: null, valor: totalAnticipos });
+    }
+    if (Array.isArray(l.deducciones_adicionales)) {
+      for (const d of l.deducciones_adicionales as any[]) {
+        const valor = n(d?.valor);
+        if (valor > 0) deducciones.push({
+          concepto: String(d?.observaciones ?? d?.nombre ?? "DEDUCCIÓN ADICIONAL").toUpperCase(),
+          cantidad: null, valor,
+        });
+      }
     }
 
     const firma = l.firmas_desprendibles.find(

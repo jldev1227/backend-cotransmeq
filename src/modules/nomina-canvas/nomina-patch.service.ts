@@ -177,6 +177,7 @@ function parsearCampoDia(
  */
 const PREFIJO_ADICIONAL = 'adicional|';
 const PREFIJO_ADICIONAL_BASE = 'adicional_base|';
+const PREFIJO_DEDUCCION_ADICIONAL = 'deduccion_adicional|';
 
 const normalizarNombre = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 
@@ -307,6 +308,7 @@ export const NominaPatchService = {
     if (parsearCampoHoras(campo)) return true;
     if (parsearCampoDia(campo)) return true;
     if (parsearCampoAdicional(campo)) return true;
+    if (campo.startsWith(PREFIJO_DEDUCCION_ADICIONAL) && campo.slice(PREFIJO_DEDUCCION_ADICIONAL.length).trim()) return true;
     return Object.prototype.hasOwnProperty.call(CAMPOS_EDITABLES, campo);
   },
 
@@ -329,6 +331,12 @@ export const NominaPatchService = {
     actorId?: string | null;
   }) {
     const { liquidacionId, campo, baseVersion, actorId } = params;
+
+    if (campo.startsWith(PREFIJO_DEDUCCION_ADICIONAL)) {
+      return this.aplicarDeduccionAdicional({ liquidacionId,
+        nombre: campo.slice(PREFIJO_DEDUCCION_ADICIONAL.length).trim(),
+        valor: params.valor, baseVersion, actorId });
+    }
 
     // La matriz de bonos no son columnas de `liquidaciones` sino filas de
     // `bonificaciones`, así que tiene su propia rama.
@@ -610,6 +618,55 @@ export const NominaPatchService = {
    * simultáneas se pisarían. Con la versión en el `where`, la segunda no
    * encuentra fila y sale por conflicto.
    */
+  async aplicarDeduccionAdicional(params: {
+    liquidacionId: string;
+    nombre: string;
+    valor: unknown;
+    baseVersion?: number | null;
+    actorId?: string | null;
+  }) {
+    const { liquidacionId, nombre, baseVersion, actorId } = params;
+    if (!nombre || nombre.length > 200) {
+      throw new PatchNominaError('Escribe un concepto de hasta 200 caracteres.', 'VALOR_INVALIDO');
+    }
+    const borrar = params.valor === null;
+    const valor = Number(params.valor);
+    if (!borrar && (!Number.isFinite(valor) || valor <= 0 || valor > 999999999)) {
+      throw new PatchNominaError('El descuento debe ser un importe positivo.', 'VALOR_INVALIDO');
+    }
+    const actual = await prisma.liquidaciones.findFirst({
+      where: { id: liquidacionId, deleted_at: null },
+      select: { id: true, version: true, estado_flujo: true, deducciones_adicionales: true },
+    });
+    if (!actual) throw new PatchNominaError('Liquidación no encontrada.', 'NO_ENCONTRADO');
+    if (ESTADOS_BLOQUEADOS.includes(actual.estado_flujo)) {
+      throw new PatchNominaError(`La liquidación está en ${actual.estado_flujo} y no se puede editar.`, 'BLOQUEADA');
+    }
+    const lista: any[] = Array.isArray(actual.deducciones_adicionales)
+      ? (actual.deducciones_adicionales as any[]).filter((d) => d && typeof d === 'object') : [];
+    const i = lista.findIndex((d) => normalizarNombre(d?.observaciones ?? d?.nombre) === normalizarNombre(nombre));
+    if (borrar && i < 0) throw new PatchNominaError(`No existe el descuento «${nombre}».`, 'NO_ENCONTRADO');
+    const siguiente = borrar ? lista.filter((_, j) => j !== i)
+      : i >= 0 ? lista.map((d, j) => j === i ? { ...d, valor: Math.round(valor * 100) / 100 } : d)
+      : [...lista, { observaciones: nombre, valor: Math.round(valor * 100) / 100 }];
+    const gano = await prisma.liquidaciones.updateMany({
+      where: { id: liquidacionId, ...(baseVersion != null ? { version: baseVersion } : {}) },
+      data: { deducciones_adicionales: siguiente, actualizado_por_id: actorId ?? null,
+        version: { increment: 1 }, updated_at: new Date() },
+    });
+    if (gano.count === 0) {
+      const server = await prisma.liquidaciones.findFirst({
+        where: { id: liquidacionId, deleted_at: null },
+        select: { version: true, estado_flujo: true, deducciones_adicionales: true },
+      });
+      throw new ConflictoVersionNomina(liquidacionId, server ? {
+        version: server.version, estado_flujo: server.estado_flujo,
+        valor: server.deducciones_adicionales,
+      } : null);
+    }
+    return this.recalcularYGuardar(liquidacionId, actorId);
+  },
+
   async aplicarAdicional(params: {
     liquidacionId: string;
     nombre: string;
@@ -1041,6 +1098,9 @@ export const NominaPatchService = {
         suma_base_prestacional: c?.suma_base_prestacional === true,
       }));
     }
+    const deduccionesAdicionales = Array.isArray(l.deducciones_adicionales)
+      ? (l.deducciones_adicionales as any[]).map((d) => ({ valor: dec(d?.valor) }))
+      : [];
 
     /**
      * Un id por CUBO —PAREX y GEOPARK—, resuelto por nombre.
@@ -1117,6 +1177,7 @@ export const NominaPatchService = {
       /// seguido con la suma vieja.
       anticipos: [{ valor: dec(l.total_anticipos) }],
       conceptosAdicionales,
+      deduccionesAdicionales,
       valorVacaciones: dec(l.total_vacaciones),
       aplicaLicencia: !!(l as any).aplica_licencia,
       licenciaInicio: (l as any).periodo_start_licencia,

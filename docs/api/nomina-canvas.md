@@ -180,6 +180,15 @@ creación con placa o reparto. El importe siempre suma al devengado; solo el
 importe marcado entra en el IBC y en el cálculo ordinario de salud y pensión.
 El dato se guarda en el JSON existente, sin migración de esquema.
 
+Las deducciones manuales se guardan separadas en
+`liquidaciones.deducciones_adicionales` (JSON, arreglo de objetos
+`{ observaciones, valor }`). El canvas permite alta, edición del importe en
+su celda y retiro por nombre con `deduccion_adicional|<nombre>`; `null`
+retira el concepto. El importe debe ser positivo. Suma a las deducciones y
+reduce el neto, sin alterar IBC, salud, pensión ni anticipos. Se refleja en
+el desprendible PDF. Requiere la migración
+`20261228190000_nomina_deducciones_adicionales` antes de desplegar el backend.
+
 **Errores:** 400 (rango, año, mes o corte); 500 `{ "error": "No se pudo construir el periodo de nómina." }`.
 
 ### `GET /api/nomina/canvas/resumen`

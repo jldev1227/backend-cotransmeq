@@ -2264,6 +2264,12 @@ export class NominaCanvasService {
         suma_base_prestacional: c?.suma_base_prestacional === true,
       }));
     }
+    const deduccionesAdicionales = Array.isArray(l?.deducciones_adicionales)
+      ? (l.deducciones_adicionales as any[]).map((d) => ({
+          nombre: String(d?.observaciones ?? d?.nombre ?? 'DEDUCCIÓN ADICIONAL').trim(),
+          valor: dec(d?.valor),
+        }))
+      : [];
 
     const entrada: EntradaLiquidacion = {
       salarioBase,
@@ -2275,6 +2281,7 @@ export class NominaCanvasService {
       previewRecargosGrupos: [],
       anticipos,
       conceptosAdicionales,
+      deduccionesAdicionales,
       valorVacaciones: dec(l?.total_vacaciones),
       /// Licencia de maternidad o paternidad: dos fechas y un interruptor,
       /// como las vacaciones, pero sobre el básico del desprendible.
@@ -2793,6 +2800,10 @@ export class NominaCanvasService {
       { clave: 'salud', nombre: 'SALUD', cantidad: null, valor: totales.salud, editable: false },
       { clave: 'pension', nombre: 'PENSION', cantidad: null, valor: totales.pension, editable: false },
       { clave: 'anticipos', nombre: 'ANTICIPOS', cantidad: null, valor: totales.totalAnticipos, editable: true },
+      ...deduccionesAdicionales.map((d) => ({
+        clave: `deduccion_adicional:${d.nombre}`, nombre: d.nombre.toUpperCase(),
+        cantidad: null, valor: d.valor, editable: true,
+      })),
     ];
 
     return {

@@ -517,6 +517,22 @@ describe('bonos, pernotes y conceptos adicionales', () => {
   });
 });
 
+describe('deducciones adicionales', () => {
+  it('reduce el neto sin cambiar el IBC ni salud y pensión', () => {
+    const base = liquidarNomina(entrada(), PARAMS);
+    const conDescuento = liquidarNomina(entrada({
+      deduccionesAdicionales: [{ valor: 25000 }, { valor: 10000 }],
+    }), PARAMS);
+    expect(conDescuento.baseCalculo).toBe(base.baseCalculo);
+    expect(conDescuento.salud).toBe(base.salud);
+    expect(conDescuento.pension).toBe(base.pension);
+    expect(conDescuento.totalDeduccionesAdicionales).toBe(35000);
+    expect(conDescuento.sueldoTotal).toBeCloseTo(base.sueldoTotal - 35000, 6);
+    expect(derivadosLiquidacion(conDescuento).total_deducido).toBeCloseTo(
+      base.totalDeducciones + 35000, 6);
+  });
+});
+
 describe('incapacidad', () => {
   it('cubre lo que se dejó de devengar', () => {
     const r = liquidarNomina(
